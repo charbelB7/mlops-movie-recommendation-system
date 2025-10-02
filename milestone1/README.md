@@ -12,7 +12,7 @@ The service by default runs on port 8080.
 
 * Docker
 * Python 3.13+. If you only use Docker, the runtime is already provided through `Dockerfile`.
-
+* Git-LFS
 ## Run the Service
 
 ### Using Docker
@@ -20,7 +20,7 @@ The service by default runs on port 8080.
 #### Windows
 
 ```
-cd milestone1\service
+cd milestone1\
 .\run.bat
 ```
 
@@ -29,7 +29,8 @@ To stop the service, use `.\stop.bat`.
 #### Linux/Mac
 
 ```
-cd milestone1/service
+cd milestone1/
+chmod +x ./run.sh
 ./run.sh
 ```
 
