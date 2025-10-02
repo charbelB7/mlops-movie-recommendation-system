@@ -3,7 +3,6 @@
 **Time:** September 13th, 2025, 11:00 AM  
 **Location:** Online (Slack Huddle)  
 **Attendees\*:** Athmane Benarous, Charbel Barakat, Shuzhao Feng, Russ Morta  
-*\* Junghoon Cho was unreachable by the time of the assignment due date.*
 
 ## Expectations
 
@@ -80,6 +79,11 @@ The team agreed on the following team common expectations:
 
 ## Development Cycle
 
-Development cycle workflows (e.g. development roles, Agile practices, project management, etc.) will be decided later when we have a better picture of the deliverables.
+* Task management
+  * Tasks, task split, and timeline are created during weekly team meetings.
+  * They will appear in meeting documents and reports, but we don't use a separate task board to track them.
+* Code reviews
+  * All changes will go through a merge request (MR) on GitLab.
+  * At least one team member must approve the MR before it can be merged. 
 
 ***All attendees agreed to the workflow above.***
