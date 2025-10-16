@@ -1,0 +1,75 @@
+stages:
+  - validate
+
+# Job to validate artifacts on merge requests
+validate-artifacts:
+  stage: validate
+  image: python:3.13-slim
+  
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  
+  interruptible: true
+  
+  variables:
+    GIT_STRATEGY: clone
+  
+  before_script:
+    - pip install -r milestone2/model/requirements.txt
+  
+  script:
+    - echo "Running train_item_cf.py to generate new artifacts"
+    - cd milestone2/model
+    
+    # Generate new artifacts to temporary location
+    - python train_item_cf.py --out artifacts_new.pkl.gz
+    
+    # Check if milestone2/service/artifacts/artifacts.pkl.gz exists
+    - |
+      if [ ! -f "../service/artifacts/artifacts.pkl.gz" ]; then
+        echo "ERROR: Reference artifact ../service/artifacts/artifacts.pkl.gz not found!"
+        echo "Please ensure the artifacts file exists in milestone2/service/artifacts/"
+        exit 1
+      fi
+    
+    # Compare the generated artifact with the committed one
+    - echo "Comparing newly generated artifact with committed artifact"
+    - |
+      python -c "
+      import gzip
+      import sys
+      
+      try:
+          with gzip.open('artifacts_new.pkl.gz', 'rb') as f1:
+              content1 = f1.read()
+          with gzip.open('../service/artifacts/artifacts.pkl.gz', 'rb') as f2:
+              content2 = f2.read()
+          
+          if content1 == content2:
+              print('Trained artifact matches milestone2/service/artifacts/artifacts.pkl.gz')
+              sys.exit(0)
+          else:
+              print('ERROR: Trained artifact differs from milestone2/service/artifacts/artifacts.pkl.gz')
+              print('The newly trained model produces different artifacts than what is committed.')
+              print('If changes are intentional, make sure to regenerate and commit the new artifacts.')
+              sys.exit(1)
+      except Exception as e:
+          print(f'ERROR: Failed to decompress or compare files: {e}')
+          sys.exit(1)
+      "
+    
+  
+  artifacts:
+    when: on_failure
+    paths:
+      - milestone2/model/artifacts_new.pkl.gz
+    expire_in: 1 week
+  
+  cache:
+    key: 
+      files:
+        - milestone2/model/requirements.txt
+    paths:
+      - .pip-cache/
+  
+  allow_failure: false
