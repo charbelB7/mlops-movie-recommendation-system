@@ -1,0 +1,33 @@
+services:
+  v1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: movie_v1
+    networks:
+      - canary_net
+
+  v2:
+    build:
+      context: ./dummy_canary/
+      dockerfile: Dockerfile
+    container_name: movie_v2
+    networks:
+      - canary_net
+
+  nginx:
+    image: nginx:latest
+    container_name: movie_nginx
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - v1
+      - v2
+    networks:
+      - canary_net
+
+networks:
+  canary_net:
+    driver: bridge
