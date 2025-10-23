@@ -64,3 +64,32 @@ python app.py
   - `milestone2/service/requirements.txt` — Python dependencies
   - `milestone2/service/artifacts/artifacts.pkl.gz` — model artifact. This file is automatically created by training, and is not meant to be manually edited.
 - `milestone2/Dockerfile` — builds and runs the service.
+
+## Testing
+You can find pytest-based unit tests for the service in `milestone2/tests/`. There are two types of tests:
+- `unit`: unit tests (fast, isolated tests)
+  - `tests/service`
+- `integration`: integration tests (slower, tests actual service)
+  - `tests/test_integration.py`
+
+To execute test commands below, first `cd` to the `milestone2/` directory, then make sure to install dependencies:
+```
+pip install -r tests/requirements.txt
+pip install -r service/requirements.txt
+```
+
+### Run Unit Tests
+```
+pytest -m unit
+```
+
+### Run Integration Tests
+```
+pytest -m integration
+```
+
+### Run with Coverage Report
+```
+pytest --cov=service -m unit
+```
+The tests achieve 100% coverage on the service code, except for `app.py`. The latter is covered through integration tests.

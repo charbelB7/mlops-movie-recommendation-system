@@ -2,7 +2,7 @@ stages:
   - validate
   - deploy
 
-# Job to validate artifacts on merge requests
+# Job to validate artifacts and run tests on merge requests
 validate-artifacts:
   stage: validate
 
@@ -13,21 +13,41 @@ validate-artifacts:
 
   variables:
     GIT_STRATEGY: clone
+    TEST_SERVICE_PORT: "8090"
 
   script:
+    # Validate artifacts exist
     - |
       if [ ! -f "milestone2/service/artifacts/artifacts.pkl.gz" ]; then
         echo "ERROR: Reference artifact milestone2/service/artifacts/artifacts.pkl.gz not found!"
         echo "Please ensure the artifacts file exists in milestone2/service/artifacts/"
         exit 1
       fi
-
-  cache:
-    key:
-      files:
-        - milestone2/model/requirements.txt
-    paths:
-      - .pip-cache/
+    
+    # Check if test infrastructure exists
+    - |
+      cd milestone2
+      if [ ! -f "Dockerfile.test" ] || [ ! -d "tests" ]; then
+        echo "WARNING: Test infrastructure not found in this branch."
+        echo "Skipping tests. Please add tests in future changes."
+        exit 0
+      fi
+    
+    # Build test Docker image
+    - echo "Building test Docker image..."
+    - docker build -f Dockerfile.test -t test-service:latest .
+    
+    # Run unit tests in Docker
+    - echo "Running unit tests..."
+    - docker run --rm test-service:latest python -m pytest -m unit --verbose --tb=short
+    
+    # Run integration tests in Docker on port 8090
+    - echo "Running integration tests..."
+    - docker run --rm test-service:latest python -m pytest -m integration --verbose --tb=short
+    
+    # Cleanup
+    - echo "Cleaning up Docker images..."
+    - docker rmi test-service:latest || true
 
   allow_failure: false
 
