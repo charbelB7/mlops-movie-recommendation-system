@@ -51,8 +51,15 @@ if __name__ == "__main__":
         default=DEFAULT_ARTIFACT_PATH,
         help=f"Path to gzip-pickled artifacts (default: {DEFAULT_ARTIFACT_PATH})",
     )
+    parser.add_argument(
+        "--port",
+        "-p",
+        type=int,
+        default=8080,
+        help="Port to run the service on (default: 8080)",
+    )
 
     args = parser.parse_args()
     load_artifacts_from_path(args.artifact_path)
 
-    app.run(host="0.0.0.0", port=8080)
+    app.run(host="0.0.0.0", port=args.port)
