@@ -1,5 +1,4 @@
-#!/bin/bash
-
-# Stop and remove the container
-docker stop recommendation-service 2>/dev/null
-docker rm recommendation-service 2>/dev/null
+docker-compose down
+docker rmi milestone2-v1
+docker rmi milestone2-v2
+docker rmi nginx
