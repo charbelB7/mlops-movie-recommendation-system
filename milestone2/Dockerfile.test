@@ -1,6 +1,8 @@
 # Use Python 3.13 slim image as base image
 FROM python:3.13-slim
 
+ENV ARTIFACT_PATH=artifacts/artifacts.pkl.gz
+
 WORKDIR /app
 
 # Copy service and test files

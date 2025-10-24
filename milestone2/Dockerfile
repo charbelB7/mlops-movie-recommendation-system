@@ -12,4 +12,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 EXPOSE 8080
 
 # Run the application
-CMD ["python", "app.py", "--artifact-path", "artifacts/artifacts.pkl.gz"]
+CMD ["python", "app.py"]

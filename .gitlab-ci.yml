@@ -13,17 +13,21 @@ validate-artifacts:
 
   variables:
     GIT_STRATEGY: clone
-    TEST_SERVICE_PORT: "8090"
 
   script:
-    # Validate artifacts exist
     - |
       if [ ! -f "milestone2/service/artifacts/artifacts.pkl.gz" ]; then
         echo "ERROR: Reference artifact milestone2/service/artifacts/artifacts.pkl.gz not found!"
         echo "Please ensure the artifacts file exists in milestone2/service/artifacts/"
         exit 1
       fi
-    
+      
+      if [ ! -f "milestone2/service/artifacts/dummy_artifacts_v2.pkl.gz" ]; then
+        echo "ERROR: Reference artifact milestone2/service/artifacts/dummy_artifacts_v2.pkl.gz not found!"
+        echo "Please ensure the artifacts file exists in milestone2/service/artifacts/"
+        exit 1
+      fi
+
     # Check if test infrastructure exists
     - |
       cd milestone2
@@ -32,19 +36,19 @@ validate-artifacts:
         echo "Skipping tests. Please add tests in future changes."
         exit 0
       fi
-    
+
     # Build test Docker image
     - echo "Building test Docker image..."
     - docker build -f Dockerfile.test -t test-service:latest .
-    
+
     # Run unit tests in Docker
     - echo "Running unit tests..."
     - docker run --rm test-service:latest python -m pytest -m unit --verbose --tb=short
-    
+
     # Run integration tests in Docker on port 8090
     - echo "Running integration tests..."
     - docker run --rm test-service:latest python -m pytest -m integration --verbose --tb=short
-    
+
     # Cleanup
     - echo "Cleaning up Docker images..."
     - docker rmi test-service:latest || true

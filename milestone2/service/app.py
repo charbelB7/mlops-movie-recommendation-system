@@ -1,10 +1,11 @@
+import os
+
 from flask import Flask, Response, jsonify
 import argparse
 
 from artifact import get_artifacts, load_artifacts_from_path
 from recommendation import recommend_for_user
 
-DEFAULT_ARTIFACT_PATH = "artifacts/artifacts.pkl.gz"
 
 app = Flask(__name__)
 
@@ -44,13 +45,10 @@ def health_check():
 
 
 if __name__ == "__main__":
+    if 'ARTIFACT_PATH' not in os.environ:
+        raise ValueError("ARTIFACT_PATH environment variable not set")
+
     parser = argparse.ArgumentParser(description="Recommendation Service")
-    parser.add_argument(
-        "--artifact-path",
-        "-a",
-        default=DEFAULT_ARTIFACT_PATH,
-        help=f"Path to gzip-pickled artifacts (default: {DEFAULT_ARTIFACT_PATH})",
-    )
     parser.add_argument(
         "--port",
         "-p",
@@ -60,6 +58,6 @@ if __name__ == "__main__":
     )
 
     args = parser.parse_args()
-    load_artifacts_from_path(args.artifact_path)
+    load_artifacts_from_path(os.environ['ARTIFACT_PATH'])
 
     app.run(host="0.0.0.0", port=args.port)
