@@ -63,7 +63,8 @@ python app.py
   - `milestone2/service/app.py` — main Flask app with endpoint definitions
   - `milestone2/service/requirements.txt` — Python dependencies
   - `milestone2/service/artifacts/artifacts.pkl.gz` — model artifact. This file is automatically created by training, and is not meant to be manually edited.
-- `milestone2/Dockerfile` — builds and runs the service.
+- `milestone2/docker-compose.yml` — builds and runs the service.
+  - `milestone2/Dockerfile` — Dockerfile for the service.
 
 ## Testing
 You can find pytest-based unit tests for the service in `milestone2/tests/`. There are two types of tests:

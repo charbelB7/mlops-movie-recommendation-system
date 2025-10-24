@@ -30,7 +30,7 @@ def service_process(service_port):
     # Start the service process
     # Use python -u for unbuffered output
     process = subprocess.Popen(
-        ["python", "-u", "app.py", "--artifact-path", "artifacts/artifacts.pkl.gz", "--port", str(service_port)],
+        ["python", "-u", "app.py", "--port", str(service_port)],
         cwd=str(service_dir),
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

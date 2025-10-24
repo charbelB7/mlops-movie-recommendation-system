@@ -1,23 +1,23 @@
 services:
   v1:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: movie_v1
+    container_name: movie_recommendation_v1
+    build: .
+    environment:
+      - ARTIFACT_PATH=artifacts/artifacts.pkl.gz
     networks:
       - canary_net
 
   v2:
-    build:
-      context: ./dummy_canary/
-      dockerfile: Dockerfile
-    container_name: movie_v2
+    container_name: movie_recommendation_v2
+    build: .
+    environment:
+      - ARTIFACT_PATH=artifacts/dummy_artifacts_v2.pkl.gz
     networks:
       - canary_net
 
   nginx:
     image: nginx:latest
-    container_name: movie_nginx
+    container_name: movie_recommendation_proxy
     ports:
       - "8080:80"
     volumes:
