@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 2s
+
+scrape_configs:
+  - job_name: 'v1'
+    static_configs:
+      - targets: ['movie_recommendation_v1:8080']
+
+  - job_name: 'v2'
+    static_configs:
+      - targets: ['movie_recommendation_v2:8080']
+
+  - job_name: 'kafka_monitor'
+    static_configs:
+      - targets: ['kafka_monitor:8081']
+

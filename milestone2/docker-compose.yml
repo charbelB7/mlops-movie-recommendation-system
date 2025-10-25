@@ -4,14 +4,17 @@ services:
     build: .
     environment:
       - ARTIFACT_PATH=artifacts/artifacts.pkl.gz
+      - SERVICE_VERSION=v1
     networks:
       - canary_net
 
+  # NOTE: Make sure to point v2's context to the desired canary version directory.
   v2:
     container_name: movie_recommendation_v2
     build: .
     environment:
       - ARTIFACT_PATH=artifacts/dummy_artifacts_v2.pkl.gz
+      - SERVICE_VERSION=v2
     networks:
       - canary_net
 
@@ -28,6 +31,52 @@ services:
     networks:
       - canary_net
 
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning/datasources/prometheus.yml:/etc/grafana/provisioning/datasources/prometheus.yml
+      - ./grafana/provisioning/dashboards/dashboard.json:/etc/grafana/provisioning/dashboards/dashboard.json
+      - ./grafana/provisioning/dashboards/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml
+    depends_on:
+      - prometheus
+    networks:
+      - canary_net
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - canary_net
+
+  kafka_monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kafka_monitor
+    command: python kafka_monitor.py --export-interval 300
+    volumes:
+      - ./monitoring_logs:/app/monitoring_logs
+    ports:
+      - "8083:8081"
+    networks:
+      - canary_net
+    depends_on:
+      - v1
+      - v2
+
+
 networks:
   canary_net:
     driver: bridge
+
+volumes:
+  grafana-data:

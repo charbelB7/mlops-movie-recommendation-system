@@ -45,6 +45,25 @@ pip install -r requirements.txt
 python app.py
 ```
 
+## Monitoring Dashboard
+
+The service includes a Grafana dashboard for monitoring performance and metrics.
+
+### Accessing Grafana Dashboard
+
+
+1. After the service is started, access the Grafana dashboard at `http://localhost:3000`
+
+2. Login credentials:
+   - **Username:** `admin`
+   - **Password:** `admin`
+
+3. The dashboard provides real-time monitoring of:
+   - Service health and performance metrics
+   - Request rates and response times
+   - Error rates and system status
+   - Model performance indicators
+
 ## How it works
 ### Machine Learning Overview
 - **Training:** Item-based Collaborative Filtering (IBCF) computed from the **final merged dataset** `clean_data.(parquet|csv)`.
@@ -94,3 +113,4 @@ pytest -m integration
 pytest --cov=service -m unit
 ```
 The tests achieve 100% coverage on the service code, except for `app.py`. The latter is covered through integration tests.
+
