@@ -1,0 +1,19 @@
+{
+  "timestamp": "2025-10-23T20:43:37.055927",
+  "service_availability": {
+    "total_recommendations": 762,
+    "total_watches": 5399,
+    "total_ratings": 576,
+    "unique_users": 762,
+    "unique_movies_recommended": 233,
+    "unique_movies_watched": 2215,
+    "uptime_since": "2025-10-23T20:13:36.971581"
+  },
+  "online_model_quality": {
+    "precision_at_20": 0.003871391076115486,
+    "recall_at_20": 0.5619047619047619,
+    "ndcg_at_20": 0.34893870679584965,
+    "num_users_evaluated": 762,
+    "timestamp": "2025-10-23T20:43:37.055879"
+  }
+}

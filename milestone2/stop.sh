@@ -7,3 +7,5 @@ docker rmi milestone2-v2
 
 # Remove the proxy
 docker rmi nginx
+docker rmi prom/prometheus
+docker rmi grafana/grafana

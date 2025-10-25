@@ -1,0 +1,13 @@
+{
+  "timestamp": "2025-10-23T19:46:04.299838",
+  "service_availability": {
+    "total_recommendations": 0,
+    "total_watches": 3485,
+    "total_ratings": 89,
+    "unique_users": 0,
+    "unique_movies_recommended": 0,
+    "unique_movies_watched": 2111,
+    "uptime_since": "2025-10-23T19:41:04.297605"
+  },
+  "online_model_quality": null
+}

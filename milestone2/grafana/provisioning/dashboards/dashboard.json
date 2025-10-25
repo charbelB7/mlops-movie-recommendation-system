@@ -1,0 +1,274 @@
+{
+  "title": "Recommendation Service Monitoring - Canary Rollout",
+  "tags": ["recommendation", "monitoring", "canary"],
+  "timezone": "browser",
+  "editable": true,
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Request Rate by Version",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {
+          "expr": "sum by (job, status) (rate(http_requests_total[1m]))",
+          "legendFormat": "{{job}} - Status {{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Response Time (p95) by Version",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (job, le) (rate(http_request_latency_seconds_bucket[5m])))",
+          "legendFormat": "{{job}} p95"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"value": 0, "color": "green"},
+              {"value": 0.5, "color": "yellow"},
+              {"value": 1, "color": "red"}
+            ]
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Traffic Distribution",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {
+          "expr": "sum by (job) (rate(http_requests_total[1m]))",
+          "legendFormat": "{{job}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "palette-classic"
+          }
+        }
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Error Rate by Version",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {
+          "expr": "sum by (job, error_type) (rate(recommendation_errors_total[1m]))",
+          "legendFormat": "{{job}} - {{error_type}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "color": {
+            "mode": "palette-classic"
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "v1 vs v2 Stats",
+      "type": "stat",
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 16},
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total{job=\"v1\"}[5m]))",
+          "legendFormat": "v1 Req/s"
+        },
+        {
+          "expr": "sum(rate(http_requests_total{job=\"v2\"}[5m]))",
+          "legendFormat": "v2 Req/s"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_latency_seconds_bucket{job=\"v1\"}[5m])))",
+          "legendFormat": "v1 p95 Latency"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_latency_seconds_bucket{job=\"v2\"}[5m])))",
+          "legendFormat": "v2 p95 Latency"
+        },
+        {
+          "expr": "sum(rate(recommendation_errors_total{job=\"v1\"}[5m]))",
+          "legendFormat": "v1 Errors/s"
+        },
+        {
+          "expr": "sum(rate(recommendation_errors_total{job=\"v2\"}[5m]))",
+          "legendFormat": "v2 Errors/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"value": 0, "color": "green"},
+              {"value": 0.5, "color": "yellow"},
+              {"value": 1, "color": "red"}
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {"id": "byName", "options": "v1 p95 Latency"},
+            "properties": [{"id": "unit", "value": "s"}]
+          },
+          {
+            "matcher": {"id": "byName", "options": "v2 p95 Latency"},
+            "properties": [{"id": "unit", "value": "s"}]
+          }
+        ]
+      },
+      "options": {
+        "orientation": "horizontal",
+        "textMode": "value_and_name",
+        "colorMode": "background"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Online Precision@20 (Combined v1+v2)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 0, "y": 22},
+      "targets": [
+        {
+          "expr": "online_precision_at_20",
+          "legendFormat": "Overall System"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"value": 0, "color": "red"},
+              {"value": 0.1, "color": "yellow"},
+              {"value": 0.2, "color": "green"}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Online Recall@20 (Combined v1+v2)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 8, "y": 22},
+      "targets": [
+        {
+          "expr": "online_recall_at_20",
+          "legendFormat": "Overall System"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"value": 0, "color": "red"},
+              {"value": 0.2, "color": "yellow"},
+              {"value": 0.4, "color": "green"}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Online NDCG@20 (Combined v1+v2)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 8, "x": 16, "y": 22},
+      "targets": [
+        {
+          "expr": "online_ndcg_at_20",
+          "legendFormat": "Overall System"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"value": 0, "color": "red"},
+              {"value": 0.2, "color": "yellow"},
+              {"value": 0.3, "color": "green"}
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
