@@ -81,9 +81,9 @@ The service includes a Grafana dashboard for monitoring performance and metrics.
 - `milestone2/service` — code for the recommendation service
   - `milestone2/service/app.py` — main Flask app with endpoint definitions
   - `milestone2/service/requirements.txt` — Python dependencies
-  - `milestone2/service/artifacts/artifacts.pkl.gz` — model artifact. This file is automatically created by training, and is not meant to be manually edited.
 - `milestone2/docker-compose.yml` — builds and runs the service.
   - `milestone2/Dockerfile` — Dockerfile for the service.
+- `milestone2/evaluation` — offline training and comparison pipeline for Milestone 1/2 models. See the README in that directory for usage details.
 
 ## Testing
 You can find pytest-based unit tests for the service in `milestone2/tests/`. There are two types of tests:
@@ -114,3 +114,71 @@ pytest --cov=service -m unit
 ```
 The tests achieve 100% coverage on the service code, except for `app.py`. The latter is covered through integration tests.
 
+# Offline Evaluation
+
+The evaluation suite trains and benchmarks the three recommenders we ship:
+
+- **Milestone 1 CF** – legacy collaborative filtering baseline.
+- **Milestone 2 CF** – hybrid collaborative filtering with demographic boosts.
+- **Milestone 2 ML** – neural recommender that learns demographic weights.
+
+Every run computes precision, recall, and NDCG at K ∈ {5, 10, 20} for the
+overall test set as well as cold, warm, and mixed user cohorts. Results are
+written to JSON so they can be reused in reports or plotted later.
+
+## Quick Start
+
+The comparison entrypoint lives in this directory. It will train models (unless
+you tell it not to), evaluate them, and print a summary table.
+
+### Linux / macOS
+
+```bash
+cd team-7/milestone2/evaluation
+./run_evaluation.sh
+```
+
+### Windows (PowerShell)
+
+```powershell
+cd team-7/milestone2/evaluation
+.\run_evaluation.bat
+```
+
+The first run can take several minutes because artifacts are built from scratch.
+Subsequent runs reuse the artifacts in `milestone2/evaluation/results/` unless you pass
+`--force-train`. By default, metrics are broken down by cold/warm/mixed user
+cohorts; use `--no-segments` to evaluate all test users as a single group.
+
+## Scripts
+
+- `compare_models.py` – primary CLI for training (optional) and evaluation.
+  Reports metrics for cold/warm/mixed users by default; use `--no-segments` to
+  evaluate all test users as a single cohort. Use `--skip-train` when you only
+  want to re-evaluate existing artifacts.
+- `run_model_pipeline.py` – library entrypoint used by the CLI. Returns the
+  metrics dictionary if you want to import the pipeline in notebooks.
+- `train_models.py` – trains Milestone 1, Milestone 2 CF, and Milestone 2 ML
+  models, storing results in `milestone2/evaluation/results/` by default. The helper scripts
+  `train_models.sh` and `train_models.ps1` simply forward to this module.
+- `run_evaluation.sh` / `run_evaluation.bat` – convenience wrappers that invoke
+  `compare_models.py`. Set the `PYTHON` environment variable if you need a
+  specific interpreter.
+
+Artifacts and evaluation JSON files are stored in `milestone2/evaluation/results/` unless you
+override `--output-dir`. The consolidated metrics snapshot is named
+`comparison_segmented.json` and includes per-model and per-segment statistics
+along with Milestone 2 ML deltas vs the hybrid CF model.
+
+## Advanced Usage
+
+Common flags for `compare_models.py`:
+
+- `--force-train` – retrain models even if artifacts already exist.
+- `--skip-train` – reuse existing artifacts and only run evaluation.
+- `--ml-epochs`, `--ml-batch-size`, `--ml-lr` – override neural recommender
+    hyperparameters when training the Milestone 2 ML model.
+- `--ml-negatives` – control how many negative samples are generated per positive
+    interaction when training the ML model.
+- `--output-dir PATH` – store artifacts and metrics in a custom directory.
+- `--quiet` – reduce logging from the training pipeline.
