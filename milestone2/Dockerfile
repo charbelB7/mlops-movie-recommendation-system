@@ -7,6 +7,7 @@ COPY service/ ./
 # Install dependencies
 # Since it's a container, --no-cache-dir forces reinstallation of packages everytime, which is what we want
 RUN pip install --no-cache-dir -r requirements.txt
+RUN ltt install torch
 
 # Expose port 8080
 EXPOSE 8080

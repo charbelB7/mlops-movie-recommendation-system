@@ -3,8 +3,12 @@ import os
 from flask import Flask, Response, jsonify, request
 import argparse
 
-from artifact import get_artifacts, load_artifacts_from_path
-from recommendation import recommend_for_user
+try:
+    from .artifact import get_artifacts, load_artifacts_from_path
+    from .recommendation import recommend_for_user
+except ImportError:  # pragma: no cover - fallback when running as script
+    from artifact import get_artifacts, load_artifacts_from_path
+    from recommendation import recommend_for_user
 
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from time import time
