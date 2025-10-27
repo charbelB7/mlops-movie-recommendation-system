@@ -86,7 +86,8 @@ deploy-to-server:
       # Run the deployment script
       echo "Starting the service..."
       cd milestone2
-      chmod +x run.sh
+      chmod +x run.sh stop.sh
+      sh stop.sh || true
       sh run.sh
 
       echo "Deployment completed successfully."

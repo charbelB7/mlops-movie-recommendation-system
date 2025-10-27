@@ -2,7 +2,6 @@ import pytest
 import subprocess
 import time
 import requests
-import os
 from pathlib import Path
 
 
@@ -90,10 +89,12 @@ def test_recommend_endpoint_should_return_recommendations_for_valid_user(service
     content = response.text
     movie_ids = content.split(",")
     
-    # Should return some recommendations (up to 20)
+    # Should return less than 20 recommendations
+    # There can technically be case where it returns 0, but the odds are slim.
+    # We ignore that edge case for the purpose of testing whether the endpoint works.
     assert len(movie_ids) > 0
     assert len(movie_ids) <= 20
-    
+
     # Each movie ID should be a non-empty string
     for movie_id in movie_ids:
         assert len(movie_id.strip()) > 0
@@ -132,6 +133,10 @@ def test_recommend_endpoint_should_handle_different_user_ids(service_process, se
         # Assert
         assert response.status_code == 200
         movie_ids = response.text.split(",")
+
+        # Should return less than 20 recommendations
+        # There can technically be case where it returns 0, but the odds are slim.
+        # We ignore that edge case for the purpose of testing whether the endpoint works.
         assert len(movie_ids) > 0
         assert len(movie_ids) <= 20
 

@@ -1,22 +1,32 @@
 services:
   v1:
     container_name: movie_recommendation_v1
-    build: .
+    build: ./service
     environment:
       - ARTIFACT_PATH=artifacts/milestone2_cf.pkl.gz
       - SERVICE_VERSION=v1
     networks:
       - canary_net
 
-  # V2 uses ML model for comparison with CF model in V1
   v2:
     container_name: movie_recommendation_v2
-    build: .
+    build: ./service
     environment:
       - ARTIFACT_PATH=artifacts/milestone2_ml.pkl.gz
       - SERVICE_VERSION=v2
     networks:
       - canary_net
+
+  kafka_monitor:
+    container_name: kafka_monitor
+    build: ./monitoring
+    volumes:
+      - ./monitoring/monitoring_logs:/monitoring/monitoring_logs
+    networks:
+      - canary_net
+    depends_on:
+      - v1
+      - v2
 
   nginx:
     image: nginx:latest
@@ -56,23 +66,6 @@ services:
       - "9090:9090"
     networks:
       - canary_net
-
-  kafka_monitor:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: kafka_monitor
-    command: python kafka_monitor.py --export-interval 300
-    volumes:
-      - ./monitoring_logs:/app/monitoring_logs
-    ports:
-      - "8083:8081"
-    networks:
-      - canary_net
-    depends_on:
-      - v1
-      - v2
-
 
 networks:
   canary_net:
