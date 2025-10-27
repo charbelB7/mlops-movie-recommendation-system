@@ -2,7 +2,7 @@
 FROM python:3.13-slim
 
 WORKDIR /app
-COPY service/ ./
+COPY ./ ./
 
 # Install dependencies
 # Since it's a container, --no-cache-dir forces reinstallation of packages everytime, which is what we want

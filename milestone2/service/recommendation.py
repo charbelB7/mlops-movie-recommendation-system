@@ -12,28 +12,31 @@ ATTRIBUTE_BOOST_LIMIT = 8
 ATTRIBUTE_FILL_LIMIT = 4
 COLD_USER_ATTR_RATIO = 0.4
 
+# Arbitrarily defined priorities and weights for attributes.
+DEMOGRAPHIC_BUCKET_PRIORITIES = (("age_bucket", 1.0), ("gender", 0.75), ("occupation", 0.5))
 
-def attribute_personalized_candidates(
-    uid: int,
-    attribute_popularity: Dict[str, Dict[str, List[str]]],
-    user_attributes: Dict[int, Dict[str, str]],
+
+def _recommend_by_attributes(
+    user_attributes: Dict[str, str],
+    popularity_by_attribute_buckets: Dict[str, Dict[str, List[str]]],
     exclude_ids: Set[str],
     max_items: int,
 ) -> List[str]:
     """
-    Rank fallback recommendations based on a user's demographic-like attributes.
+    Rank recommendations based on a user's demographic attributes.
+    Args:
+        user_attributes: The user's demographic attributes.
+        popularity_by_attribute_buckets: Precomputed popular movies for each attribute bucket.
+        exclude_ids: Set of movie IDs to exclude from recommendations, such as those already seen by the user.
+        max_items: Maximum number of recommendations to return.
+    Returns:
+        List of recommended movie IDs.
     """
-    attrs = user_attributes.get(uid)
-    if not attrs:
-        # fall back to "unknown" bucket if available
-        attrs = {}
-
     scored: Dict[str, float] = {}
-    priorities = (("age_bucket", 1.0), ("gender", 0.75), ("occupation", 0.5))
 
-    for attr_name, weight in priorities:
-        buckets = attribute_popularity.get(attr_name, {})
-        attr_value = attrs.get(attr_name)
+    for attr_name, weight in DEMOGRAPHIC_BUCKET_PRIORITIES:
+        buckets = popularity_by_attribute_buckets.get(attr_name, {})
+        attr_value = user_attributes.get(attr_name)
         candidates = []
         if attr_value:
             candidates.append(attr_value)
@@ -60,75 +63,35 @@ def attribute_personalized_candidates(
     return [movie_id for movie_id, _ in ranked[:max_items]]
 
 
-def pad_with_popularity(
-    seed: List[str], global_popularity: List[str], exclude_ids: Set[str], target: int
+def _pad_with_popular_recommendations(
+    seed: List[str],
+    global_popularity: List[str],
+    exclude_ids: Set[str],
+    target: int
 ) -> List[str]:
     """
-    Pad a recommendation list with globally popular titles while avoiding duplicates.
+    Pad a recommendation list if it does not already reach the target length.
+    The remaining slots are filled with globally popular items.
+
+    Args:
+        seed: Initial list of recommended movie IDs.
+        global_popularity: List of globally popular movie IDs in decreasing order of popularity.
+        exclude_ids: Set of movie IDs to exclude, such as those already seen by the user.
+        target: Desired length of the output list.
+
+    Returns:
+        Padded list of recommended movie IDs of the desired length.
     """
     out: List[str] = list(seed)
     blocked = set(seed) | set(exclude_ids)
     for movie_id in global_popularity:
+        if len(out) >= target:
+            break
         if movie_id in blocked:
             continue
         out.append(movie_id)
-        if len(out) >= target:
-            break
+
     return out
-
-
-def blend_cold_start_candidates(
-    attribute_candidates: List[str],
-    global_popularity: List[str],
-    seen_ids: Set[str],
-    topn: int,
-) -> List[str]:
-    if not attribute_candidates:
-        # Still need to filter out seen items from popularity
-        result = []
-        for movie_id in global_popularity:
-            if movie_id not in seen_ids:
-                result.append(movie_id)
-                if len(result) >= topn:
-                    break
-        return result
-
-    attr_quota = max(
-        1, min(len(attribute_candidates), int(math.ceil(topn * COLD_USER_ATTR_RATIO)))
-    )
-    attr_seed: List[str] = []
-    blocked = set(seen_ids)
-    for movie_id in attribute_candidates:
-        if movie_id in blocked:
-            continue
-        attr_seed.append(movie_id)
-        blocked.add(movie_id)
-        if len(attr_seed) >= attr_quota:
-            break
-
-    interleaved: List[str] = []
-    attr_iter = iter(attr_seed)
-    pop_iter = (movie for movie in global_popularity if movie not in blocked)
-
-    while len(interleaved) < topn:
-        try:
-            movie = next(attr_iter)
-            if movie not in interleaved:
-                interleaved.append(movie)
-        except StopIteration:
-            pass
-
-        if len(interleaved) >= topn:
-            break
-
-        try:
-            movie = next(pop_iter)
-        except StopIteration:
-            break
-        if movie not in interleaved:
-            interleaved.append(movie)
-
-    return pad_with_popularity(interleaved, global_popularity, seen_ids, topn)[:topn]
 
 
 def recommend_for_user(uid: int, topn: int = 20, artifacts: Dict = None) -> List[str]:
@@ -136,11 +99,11 @@ def recommend_for_user(uid: int, topn: int = 20, artifacts: Dict = None) -> List
     Recommend movies for a given user ID using precomputed artifacts.
 
     Args:
-        uid (int): The user ID.
-        topn (int): Number of recommendations to return.
-        artifacts (dict, optional): Model artifacts. If None, uses globally loaded artifacts.
+        uid: The user ID.
+        topn: Number of recommendations to return.
+        artifacts: Model artifacts. If None, uses globally loaded artifacts.
     Returns:
-        List[str]: List of recommended movie IDs.
+        List of recommended movie IDs.
     """
     if artifacts is None:
         artifacts = get_artifacts()
@@ -172,16 +135,16 @@ def recommend_for_user(uid: int, topn: int = 20, artifacts: Dict = None) -> List
     else:
         attribute_max = topn * 3
 
-    attribute_candidates: List[str] = []
+    popular_movies_for_user_attributes: List[str] = []
     if attribute_pop:
-        attribute_candidates = attribute_personalized_candidates(
-            uid, attribute_pop, user_attrs, seen_movie_ids, attribute_max
+        popular_movies_for_user_attributes = _recommend_by_attributes(
+            user_attrs.get(uid, {}), attribute_pop, seen_movie_ids, attribute_max
         )
 
     if not hist:
-        return blend_cold_start_candidates(
-            attribute_candidates, global_pop, seen_movie_ids, topn
-        )
+        return _pad_with_popular_recommendations(
+            popular_movies_for_user_attributes, global_pop, seen_movie_ids, topn
+        )[:topn]
 
     scores: Dict[int, float] = {}
 
@@ -192,36 +155,21 @@ def recommend_for_user(uid: int, topn: int = 20, artifacts: Dict = None) -> List
                 continue
             scores[nb] = scores.get(nb, 0.0) + s * w
 
-    if len(hist) < LOW_HISTORY_THRESHOLD and attribute_candidates:
-        for rank, movie_id in enumerate(attribute_candidates[:ATTRIBUTE_BOOST_LIMIT]):
+    if len(hist) < LOW_HISTORY_THRESHOLD and popular_movies_for_user_attributes:
+        for rank, movie_id in enumerate(popular_movies_for_user_attributes[:ATTRIBUTE_BOOST_LIMIT]):
             idx = item_index.get(movie_id)
-            if idx is None or idx in seen_indices:
-                continue
             boost = ATTRIBUTE_BOOST_CF / math.log2(rank + 2.0)
             scores[idx] = scores.get(idx, 0.0) + boost
 
     if not scores:
-        return blend_cold_start_candidates(
-            attribute_candidates, global_pop, seen_movie_ids, topn
-        )
+        return _pad_with_popular_recommendations(
+            popular_movies_for_user_attributes, global_pop, seen_movie_ids, topn
+        )[:topn]
 
     # Sort by score
     ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)
     out_ids: List[str] = [index_item[i] for i, _ in ranked[:topn] if i in index_item]
 
-    # If fewer than topn, boost with attribute candidates before falling back to popularity
-    if len(out_ids) < topn and attribute_candidates:
-        existing = set(out_ids) | seen_movie_ids
-        added = 0
-        for movie_id in attribute_candidates:
-            if movie_id in existing:
-                continue
-            out_ids.append(movie_id)
-            existing.add(movie_id)
-            added += 1
-            if len(out_ids) >= topn or added >= ATTRIBUTE_FILL_LIMIT:
-                break
-
-    out_ids = pad_with_popularity(out_ids, global_pop, seen_movie_ids, topn)
+    out_ids = _pad_with_popular_recommendations(out_ids, global_pop, seen_movie_ids, topn)
 
     return out_ids[:topn]

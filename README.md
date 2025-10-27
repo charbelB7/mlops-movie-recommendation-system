@@ -21,7 +21,7 @@ See [milestone2/README.md](milestone2/README.md) for details.
 
 **TL;DR**:
 
-* Enhanced the recommendation service with advanced models.
-* Introduced a new machine learning-based recommendation model.
-* Improved evaluation metrics and added support for cold-start users.
-* Added support for online and offline evaluation pipelines.
+* Enhanced the recommendation service with advanced models and introduced a new machine learning-based recommendation model.
+* Implemented full CI/CD pipeline with unit tests, integration tests, and data quality checks.
+* Implemented Grafana dashboards for monitoring service health and performance.
+  * Use `localhost:3000` to access Grafana after starting the service with Docker.
