@@ -16,20 +16,21 @@ validate-artifacts:
 
   script:
     - |
-      if [ ! -f "service/artifacts/milestone2_cf.pkl.gz" ]; then
-        echo "ERROR: Reference artifact service/artifacts/milestone2_cf.pkl.gz not found!"
-        echo "Please ensure the artifacts file exists in service/artifacts/"
+      if [ ! -f "milestone2/service/artifacts/milestone2_cf.pkl.gz" ]; then
+        echo "ERROR: Reference artifact milestone2/service/artifacts/milestone2_cf.pkl.gz not found!"
+        echo "Please ensure the artifacts file exists in milestone2/service/artifacts/"
         exit 1
       fi
       
-      if [ ! -f "service/artifacts/milestone2_ml.pkl.gz" ]; then
-        echo "ERROR: Reference artifact service/artifacts/milestone2_ml.pkl.gz not found!"
-        echo "Please ensure the artifacts file exists in service/artifacts/"
+      if [ ! -f "milestone2/service/artifacts/milestone2_ml.pkl.gz" ]; then
+        echo "ERROR: Reference artifact milestone2/service/artifacts/milestone2_ml.pkl.gz not found!"
+        echo "Please ensure the artifacts file exists in milestone2/service/artifacts/"
         exit 1
       fi
 
     # Check if test infrastructure exists
     - |
+      cd milestone2
       if [ ! -f "Dockerfile.test" ] || [ ! -d "tests" ]; then
         echo "WARNING: Test infrastructure not found in this branch."
         echo "Skipping tests. Please add tests in future changes."
@@ -84,6 +85,7 @@ deploy-to-server:
       
       # Run the deployment script
       echo "Starting the service..."
+      cd milestone2
       chmod +x run.sh stop.sh
       sh stop.sh || true
       sh run.sh

@@ -32,7 +32,7 @@ MODEL_DIR = ROOT_DIR / "milestone2" / "model"
 if str(MODEL_DIR) not in sys.path:
     sys.path.insert(0, str(MODEL_DIR))
 
-from ml_model import DualModel  # type: ignore[import]
+from ml_model import HybridRecModel  # type: ignore[import]
 
 M2_TEST_DATA = MODEL_DIR / "data" / "Test" / "clean_data.parquet"
 K_VALUES = [5, 10, 20]
@@ -331,7 +331,7 @@ class MLRecommender:
         self.attribute_boost = ATTRIBUTE_BOOST_ML
 
         config = artifacts["model_config"]
-        self.model = DualModel(**config)
+        self.model = HybridRecModel(**config)
         state_dict = artifacts["model_state_dict"]
         self.model.load_state_dict(state_dict)
         self.model.to(self.device)
@@ -403,9 +403,6 @@ class MLRecommender:
 
         user_idx = self.user_index.get(uid, self.unknown_user)
         age_idx, gender_idx, occupation_idx = self._attr_indices(uid)
-        
-        # Determine if cold
-        is_cold = (user_idx == self.unknown_user) or (len(hist) < LOW_HISTORY_THRESHOLD)
 
         if len(seen_indices) >= self.num_items:
             return pad_with_popularity(
@@ -433,8 +430,9 @@ class MLRecommender:
             for start in range(0, candidate_items.shape[0], self.batch_size):
                 batch_items = candidate_items[start : start + self.batch_size]
                 batch_size = batch_items.shape[0]
-                
-                # Create broadcasted tensors
+                user_tensor = torch.full(
+                    (batch_size,), user_idx, dtype=torch.long, device=self.device
+                )
                 age_tensor = torch.full(
                     (batch_size,), age_idx, dtype=torch.long, device=self.device
                 )
@@ -446,59 +444,16 @@ class MLRecommender:
                 )
                 feat_tensor = self.item_features[batch_items]
 
-                # Use DualModel.recommend logic
-                preds = self.model.recommend(
-                    user_idx=user_idx,
-                    item_idx=batch_items,
-                    age_idx=age_tensor,
-                    gender_idx=gender_tensor,
-                    occupation_idx=occ_tensor,
-                    item_features=feat_tensor,
-                    is_cold=is_cold
+                preds = self.model(
+                    user_tensor,
+                    batch_items,
+                    age_tensor,
+                    gender_tensor,
+                    occ_tensor,
+                    feat_tensor,
                 )
                 scores.append(preds.detach().cpu())
                 item_batches.append(batch_items.detach().cpu())
-
-        score_vec = torch.cat(scores).numpy()
-        candidate_idx = torch.cat(item_batches).numpy()
-        position_lookup = {int(idx): pos for pos, idx in enumerate(candidate_idx)}
-
-        if attribute_candidates:
-            for rank, movie_id in enumerate(attribute_candidates):
-                idx = self.item_index.get(movie_id)
-                if idx is None or idx in seen_indices:
-                    continue
-                pos = position_lookup.get(int(idx))
-                if pos is None:
-                    continue
-                score_vec[pos] += self.attribute_boost / (rank + 1.0)
-
-        order = np.argsort(-score_vec)
-        recommendations: List[str] = []
-        blocked = set(seen_movie_ids)
-        for pos in order:
-            item_idx = int(candidate_idx[pos])
-            movie_id = self.index_item.get(item_idx)
-            if not movie_id or movie_id in blocked:
-                continue
-            recommendations.append(movie_id)
-            if len(recommendations) >= topn:
-                break
-
-        if len(recommendations) < topn and attribute_candidates:
-            blocked.update(recommendations)
-            for movie_id in attribute_candidates:
-                if movie_id in blocked:
-                    continue
-                recommendations.append(movie_id)
-                blocked.add(movie_id)
-                if len(recommendations) >= topn:
-                    break
-
-        recommendations = pad_with_popularity(
-            recommendations, self.global_popularity, blocked, topn
-        )
-        return recommendations[:topn]
 
         score_vec = torch.cat(scores).numpy()
         candidate_idx = torch.cat(item_batches).numpy()
