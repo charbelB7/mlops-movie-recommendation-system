@@ -18,7 +18,7 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
 import train_item_cf as cf_utils
-from ml_model import HybridRecModel
+from ml_model import DualModel
 
 USER_COL = cf_utils.USER_COL
 ITEM_COL = cf_utils.ITEM_COL
@@ -389,7 +389,7 @@ def train(args: argparse.Namespace) -> None:
 
     hidden_dims = parse_hidden_dims(args.hidden_dims)
 
-    model = HybridRecModel(
+    model = DualModel(
         num_users=num_users,
         num_items=num_items,
         num_age_buckets=num_age,
@@ -455,8 +455,13 @@ def train(args: argparse.Namespace) -> None:
 
             optimizer.zero_grad(set_to_none=True)
             with torch.cuda.amp.autocast(enabled=use_amp):
-                preds = model(user_idx, item_idx, age_idx, gender_idx, occ_idx, feats)
-                loss = criterion(preds, target)
+                # DualModel returns (cold_preds, warm_preds)
+                cold_preds, warm_preds = model(
+                    user_idx, item_idx, age_idx, gender_idx, occ_idx, feats
+                )
+                loss_cold = criterion(cold_preds, target)
+                loss_warm = criterion(warm_preds, target)
+                loss = loss_cold + loss_warm
 
             if use_amp:
                 scaler.scale(loss).backward()
@@ -492,10 +497,13 @@ def train(args: argparse.Namespace) -> None:
                     feats = item_feature_tensor[item_idx]
 
                     with torch.cuda.amp.autocast(enabled=use_amp):
-                        preds = model(
+                        cold_preds, warm_preds = model(
                             user_idx, item_idx, age_idx, gender_idx, occ_idx, feats
                         )
-                        loss = criterion(preds, target)
+                        loss_cold = criterion(cold_preds, target)
+                        loss_warm = criterion(warm_preds, target)
+                        loss = loss_cold + loss_warm
+
                     accum += float(loss.detach()) * target.size(0)
                     total += target.size(0)
             val_loss = accum / max(total, 1)
@@ -562,7 +570,7 @@ def train(args: argparse.Namespace) -> None:
         user_histories[int(uid)] = hist
 
     artifact_metadata = {
-        "model_name": "hybrid-ml-rec-v1",
+        "model_name": "dual-model-v1",
         "trained_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         + "Z",
         "device": str(device),
