@@ -5,14 +5,16 @@ ENV ARTIFACT_PATH=artifacts/milestone2_cf.pkl.gz
 
 WORKDIR /app
 
-# Copy service and test files
+# Copy service, model, and test files
 COPY service/ ./service/
+COPY model/ ./model/
 COPY tests/ ./tests/
 COPY pytest.ini ./
 
 # Install service and test dependencies
 RUN pip install --no-cache-dir -r service/requirements.txt && \
-    pip install --no-cache-dir -r tests/requirements.txt
+    pip install --no-cache-dir -r tests/requirements.txt && \
+    ltt install torch
 
 # Set environment variable for test port
 ENV TEST_SERVICE_PORT=8090

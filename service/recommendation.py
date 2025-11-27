@@ -5,7 +5,7 @@ import torch
 
 try:
     from .artifact import get_artifacts
-    # Try importing from model package (works if root is in path)
+    # Try importing from model package
     from model.ml_model import HybridRecModel
 except ImportError:
     # Fallback: add parent directory to path and try again
