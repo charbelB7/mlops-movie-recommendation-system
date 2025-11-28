@@ -41,7 +41,7 @@ class AutomatedDataPipeline:
     ):
         self.kafka_server = kafka_server
         self.topic = topic
-        self.upload_to_s3 = upload_to_s3
+        self.s3_upload_enabled = upload_to_s3  # Renamed to avoid conflict with upload_to_s3() method
         self.max_size = max_size
         
         # Default to model/data directory (one level up from data_services)
@@ -59,25 +59,26 @@ class AutomatedDataPipeline:
         os.makedirs(self.data_dir, exist_ok=True)
         
         # Initialize cloud service if S3 upload is enabled
-        if self.upload_to_s3:
+        if self.s3_upload_enabled:
             try:
                 self.cloud_service = CloudService()
                 print(f"[{datetime.now()}] Cloud service initialized for S3 upload")
             except Exception as e:
                 print(f"[{datetime.now()}] Warning: Could not initialize cloud service: {e}")
                 print(f"[{datetime.now()}] Continuing without S3 upload")
-                self.upload_to_s3 = False
+                self.s3_upload_enabled = False
                 self.cloud_service = None
         else:
             self.cloud_service = None
         
         # Regex patterns for Kafka stream (matching kafka_monitor.py)
         self.movie_pattern = re.compile(
-            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /data/m/(.+)/(\d+)\.mpg"
+            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /data/m/(.+?)/(\d+)\.mpg"
         )
         self.rating_pattern = re.compile(
-            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /rate/(.+)=(\d+)"
+            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /rate/(.+?)=(\d+)"
         )
+        
         
         # Accumulate events in memory
         self.event_data = defaultdict(lambda: {'frames': set(), 'rating': None, 'timestamp': None})
@@ -102,6 +103,21 @@ class AutomatedDataPipeline:
             return val.tolist()
         elif pd.isna(val):
             return []
+        elif isinstance(val, str):
+            # Handle string representations of lists like "[1, 2, 3]"
+            val = val.strip()
+            if val.startswith('[') and val.endswith(']'):
+                try:
+                    import json
+                    return json.loads(val)
+                except:
+                    # If JSON fails, try eval (less safe but handles some edge cases)
+                    try:
+                        import ast
+                        return ast.literal_eval(val)
+                    except:
+                        return []
+            return [val] if val else []
         else:
             return [val]
     
@@ -282,8 +298,20 @@ class AutomatedDataPipeline:
         else:
             df_to_encode = df.copy()
         
-        # Apply one-hot encoding
-        df_encoded = pd.get_dummies(df_to_encode, columns=existing_categorical, prefix=existing_categorical)
+        # Ensure timestamp is datetime before encoding (pd.get_dummies doesn't handle it well)
+        if 'timestamp' in df_to_encode.columns:
+            try:
+                df_to_encode['timestamp'] = pd.to_datetime(df_to_encode['timestamp'], errors='coerce')
+            except Exception as e:
+                print(f"[{datetime.now()}] Warning: Error converting timestamp: {e}", flush=True)
+        
+        # Apply one-hot encoding (only to categorical columns, leaving numeric/datetime alone)
+        try:
+            df_encoded = pd.get_dummies(df_to_encode, columns=existing_categorical, prefix=existing_categorical)
+        except Exception as e:
+            print(f"[{datetime.now()}] ERROR in pd.get_dummies: {e}", flush=True)
+            print(f"[{datetime.now()}] DataFrame dtypes: {df_to_encode.dtypes.to_dict()}", flush=True)
+            raise
         
         # If we had existing one-hot columns, we need to ensure all columns match
         if existing_onehot_cols:
@@ -333,9 +361,10 @@ class AutomatedDataPipeline:
                     'movie_id': movie_id,
                     'rating': int(rating)
                 }
-                
+            
+            # Log some unmatched messages for debugging                
         except Exception as e:
-            print(f"[{datetime.now()}] Error parsing message: {e}")
+            print(f"[{datetime.now()}] Error parsing message: {e}", flush=True)
         
         return None
     
@@ -368,25 +397,25 @@ class AutomatedDataPipeline:
                 self.unique_users.add(user_id)
     
     def build_event_dataframe(self) -> pd.DataFrame:
-        """Convert accumulated events to a DataFrame matching kafka_stream format"""
-        with self.lock:
-            if not self.event_data:
-                return pd.DataFrame()
-            
-            rows = []
-            for (user_id, movie_id), value in self.event_data.items():
-                # Calculate minutes watched from unique frames count
-                unique_frames = len(value['frames'])
-                rows.append({
-                    'user_id': user_id,
-                    'movie_id': movie_id,
-                    'minutes_watched': unique_frames,
-                    'rating': value['rating'] if value['rating'] is not None else None,
-                    'timestamp': value['timestamp']
-                })
-            
-            df = pd.DataFrame(rows)
-            return df
+        """Convert accumulated events to a DataFrame matching kafka_stream format
+        NOTE: This method should be called while already holding self.lock"""
+        if not self.event_data:
+            return pd.DataFrame()
+        
+        rows = []
+        for (user_id, movie_id), value in self.event_data.items():
+            # Calculate minutes watched from unique frames count
+            unique_frames = len(value['frames'])
+            rows.append({
+                'user_id': user_id,
+                'movie_id': movie_id,
+                'minutes_watched': unique_frames,
+                'rating': value['rating'] if value['rating'] is not None else None,
+                'timestamp': value['timestamp']
+            })
+        
+        df = pd.DataFrame(rows)
+        return df
     
     def fetch_movie_data_df(self, movie_list: List[str]) -> pd.DataFrame:
         """Fetch movie data from API, update existing file, and return as DataFrame"""
@@ -574,6 +603,12 @@ class AutomatedDataPipeline:
         """
         if existing_data.empty or new_data.empty:
             return pd.concat([existing_data, new_data], ignore_index=True)
+        
+        # Ensure timestamp columns have matching dtypes (convert both to datetime if present)
+        if 'timestamp' in existing_data.columns:
+            existing_data['timestamp'] = pd.to_datetime(existing_data['timestamp'], errors='coerce')
+        if 'timestamp' in new_data.columns:
+            new_data['timestamp'] = pd.to_datetime(new_data['timestamp'], errors='coerce')
         
         # Ensure required columns exist
         required_cols = ['user_id', 'movie_id', 'minutes_watched']
@@ -893,15 +928,50 @@ class AutomatedDataPipeline:
             new_entries_count = len(new_data)
             combined_data = self.trim_dataset_to_max_size(combined_data, new_entries_count)
         
+        # Ensure list columns are consistently lists before saving to parquet
+        list_columns = ['genres_id', 'production_companies_id', 'production_countries_iso_3166_1', 
+                       'spoken_languages_iso_639_1', 'keywords_id']
+        for col in list_columns:
+            if col in combined_data.columns:
+                try:
+                    combined_data[col] = combined_data[col].apply(self.ensure_list)
+                except Exception as e:
+                    print(f"[{datetime.now()}] Warning: Could not ensure list format for {col}: {e}", flush=True)
+        
+        # Ensure datetime columns are properly formatted for parquet
+        datetime_columns = ['release_date', 'timestamp']
+        for col in datetime_columns:
+            if col in combined_data.columns:
+                try:
+                    # Convert to datetime, then to string to avoid parquet datetime issues
+                    combined_data[col] = pd.to_datetime(combined_data[col], errors='coerce')
+                    # Convert to ISO format string for parquet compatibility
+                    combined_data[col] = combined_data[col].astype(str)
+                except Exception as e:
+                    print(f"[{datetime.now()}] Warning: Could not convert datetime for {col}: {e}", flush=True)
+        
         # Save updated training dataset as both parquet and CSV in data directory root
-        combined_data.to_parquet(clean_parquet_path, index=False)
+        try:
+            combined_data.to_parquet(clean_parquet_path, index=False)
+            print(f"[{datetime.now()}] Successfully saved parquet file", flush=True)
+        except Exception as e:
+            print(f"[{datetime.now()}] ERROR saving parquet: {e}", flush=True)
+            # Try to identify problematic columns
+            for col in combined_data.columns:
+                try:
+                    test_df = combined_data[[col]]
+                    test_df.to_parquet('/tmp/test.parquet', index=False)
+                except Exception as col_err:
+                    print(f"[{datetime.now()}] Column {col} has issue: {col_err}", flush=True)
+            raise
+        
         combined_data.to_csv(clean_csv_path, index=False)
         print(f"[{datetime.now()}] Saved training dataset to:")
         print(f"  - {clean_parquet_path}")
         print(f"  - {clean_csv_path}")
         
         # Upload to S3
-        if self.upload_to_s3:
+        if self.s3_upload_enabled:
             # Upload clean_data files to S3 (in data root, not Train subdirectory)
             s3_parquet_path = "data/clean_data.parquet"
             s3_csv_path = "data/clean_data.csv"
@@ -910,23 +980,33 @@ class AutomatedDataPipeline:
     
     def process_batch(self):
         """Process accumulated events: fetch data, merge, and append to training dataset"""
-        with self.lock:
-            # Extract unique movies and users
-            movies = list(self.unique_movies)
-            users = list(self.unique_users)
+        try:
+            with self.lock:
+                # Extract unique movies and users
+                movies = list(self.unique_movies)
+                users = list(self.unique_users)
+                event_count = len(self.event_data)
+                
+                if event_count == 0:
+                    return
+                
+                # Build event dataframe
+                event_df = self.build_event_dataframe()
+                
+                if event_df.empty:
+                    return
+                
+                print(f"[{datetime.now()}] Processing batch: {len(event_df)} events, {len(movies)} movies, {len(users)} users", flush=True)
             
-            # Build event dataframe
-            event_df = self.build_event_dataframe()
-            
-            if event_df.empty:
-                print(f"[{datetime.now()}] No events to process in this batch")
-                return
-            
-            print(f"[{datetime.now()}] Processing batch: {len(event_df)} events, {len(movies)} movies, {len(users)} users")
-        
-        # Fetch data from API (outside lock to avoid blocking)
-        movie_df = self.fetch_movie_data_df(movies)
-        user_df = self.fetch_user_data_df(users)
+            # Fetch data from API (outside lock to avoid blocking)
+            # Note: fetch methods already skip movies/users that exist in dataset
+            movie_df = self.fetch_movie_data_df(movies)
+            user_df = self.fetch_user_data_df(users)
+        except Exception as e:
+            print(f"[{datetime.now()}] ERROR in process_batch (early): {e}", flush=True)
+            import traceback
+            traceback.print_exc()
+            return
         
         # Merge datasets
         merged_df = self.merge_datasets(event_df, movie_df, user_df)
@@ -957,18 +1037,41 @@ class AutomatedDataPipeline:
         print(f"  Topic: {self.topic}", flush=True)
         print(f"  Data directory: {self.data_dir}", flush=True)
         print(f"  Batch interval: {self.batch_interval} seconds", flush=True)
-        print(f"  S3 upload: {'enabled' if self.upload_to_s3 else 'disabled'}", flush=True)
+        print(f"  S3 upload: {'enabled' if self.s3_upload_enabled else 'disabled'}", flush=True)
         print(f"  Max dataset size: {self.max_size if self.max_size else 'unlimited'}", flush=True)
         
         try:
             # Consume Kafka messages (same pattern as kafka_monitor.py for service use)
             print(f"[{datetime.now()}] Connecting to Kafka...", flush=True)
+            # Start batch processing thread (like kafka_monitor.py)
+            def batch_processing_loop():
+                """Background thread that processes batches at regular intervals"""
+                while True:
+                    time.sleep(self.batch_interval)
+                    try:
+                        with self.lock:
+                            event_count = len(self.event_data)
+                        
+                        if event_count > 0:
+                            print(f"[{datetime.now()}] Batch interval reached, processing {event_count} events...", flush=True)
+                            self.process_batch()
+                        else:
+                            print(f"[{datetime.now()}] Batch interval reached, but no events to process", flush=True)
+                    except Exception as e:
+                        print(f"[{datetime.now()}] Error in batch processing: {e}", flush=True)
+                        import traceback
+                        traceback.print_exc()
+            
+            batch_thread = threading.Thread(target=batch_processing_loop, daemon=True)
+            batch_thread.start()
+            print(f"[{datetime.now()}] Started batch processing thread (interval: {self.batch_interval}s)", flush=True)
+            
             consumer = KafkaConsumer(
                 self.topic,
                 bootstrap_servers=self.kafka_server,
                 auto_offset_reset='latest',  # Start from latest messages
                 enable_auto_commit=True,
-                group_id='data_pipeline_group',
+                group_id='data_pipeline_group_v2',  # New group to start fresh
                 value_deserializer=lambda x: x
             )
             
@@ -977,19 +1080,39 @@ class AutomatedDataPipeline:
             print(f"[{datetime.now()}] ERROR: Failed to connect to Kafka: {e}", flush=True)
             raise
         
+        message_count = 0
+        matched_count = 0
+        last_stats_time = time.time()
+        
+        print(f"[{datetime.now()}] Waiting for messages from Kafka...", flush=True)
+        
+        # Main loop - just process messages 
         for message in consumer:
+            current_time = time.time()
+            message_count += 1
+            
+            # Debug: show first few messages
+            if message_count <= 5:
+                text = message.value.decode('utf-8')[:150]
+                print(f"[{datetime.now()}] Message #{message_count}: {text}", flush=True)
+            
             event = self.parse_kafka_message(message)
             if event:
+                matched_count += 1
                 self.process_event(event)
             
-            # Check if it's time to process a batch (more efficient than separate thread)
-            current_time = time.time()
-            if current_time - self.last_batch_time >= self.batch_interval:
-                try:
-                    self.process_batch()
-                    self.last_batch_time = current_time
-                except Exception as e:
-                    print(f"[{datetime.now()}] Error in batch processing: {e}", flush=True)
+            # Show progress every 1000 messages
+            if message_count % 1000000 == 0:
+                print(f"[{datetime.now()}] Processed {message_count} messages ({matched_count} matched)", flush=True)
+            
+            # Show stats every 30 seconds
+            if current_time - last_stats_time >= 30:
+                with self.lock:
+                    event_count = len(self.event_data)
+                    movie_count = len(self.unique_movies)
+                    user_count = len(self.unique_users)
+                print(f"[{datetime.now()}] Stats: {event_count} events accumulated, {movie_count} unique movies, {user_count} unique users", flush=True)
+                last_stats_time = current_time
 
 
 if __name__ == '__main__':
@@ -1002,7 +1125,7 @@ if __name__ == '__main__':
                        help='Batch processing interval in seconds (default: 3600 = 1 hour)')
     parser.add_argument('--no-s3-upload', action='store_true', 
                        help='Disable S3 upload after processing')
-    parser.add_argument('--max-size', type=int, default=500000, required=False,
+    parser.add_argument('--max-size', type=int, default=2000000, required=False,
                        help='Maximum number of rows in dataset (default: None = no limit)')
     
     args = parser.parse_args()

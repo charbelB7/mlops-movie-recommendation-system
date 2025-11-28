@@ -12,5 +12,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 ENV PYTHONUNBUFFERED=1
 
 # Run the automated data pipeline
-CMD ["python", "automated_data_pipeline.py", "--batch-interval", "10"]
+# Use 5 minute (300s) batch interval for reasonable processing chunks
+CMD ["python", "automated_data_pipeline.py", "--batch-interval", "300"]
 
