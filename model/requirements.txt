@@ -5,6 +5,8 @@ scipy==1.16.2
 pyarrow==21.0.0
 fastparquet==2024.11.0
 confluent_kafka==2.12.1
+kafka-python==2.2.15
+requests==2.32.3
 datetime==5.5
 argparse==1.4.0
 pydantic==2.12.3
