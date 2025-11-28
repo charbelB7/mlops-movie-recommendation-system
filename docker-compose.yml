@@ -1,19 +1,19 @@
 services:
-  v1:
-    container_name: movie_recommendation_v1
+  service_a:
+    container_name: movie_recommendation_a
     build: ./service
     environment:
-      - ARTIFACT_PATH=artifacts/milestone2_cf.pkl.gz
-      - SERVICE_VERSION=v1
+      - ARTIFACT_PATH=${ARTIFACT_PATH_A:-.artifacts/model_a.pkl.gz}
+      - SERVICE_VERSION=${SERVICE_VERSION_A:-1.0.0}
     networks:
       - canary_net
 
-  v2:
-    container_name: movie_recommendation_v2
+  service_b:
+    container_name: movie_recommendation_b
     build: ./service
     environment:
-      - ARTIFACT_PATH=artifacts/milestone2_ml.pkl.gz
-      - SERVICE_VERSION=v2
+      - ARTIFACT_PATH=${ARTIFACT_PATH_B:-.artifacts/model_b.pkl.gz}
+      - SERVICE_VERSION=${SERVICE_VERSION_B:-1.0.1}
     networks:
       - canary_net
 
@@ -25,8 +25,8 @@ services:
     networks:
       - canary_net
     depends_on:
-      - v1
-      - v2
+      - service_a
+      - service_b
 
   nginx:
     image: nginx:latest
@@ -36,8 +36,8 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf:ro
     depends_on:
-      - v1
-      - v2
+      - service_a
+      - service_b
     networks:
       - canary_net
 

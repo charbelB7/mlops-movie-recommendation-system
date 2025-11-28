@@ -1,6 +1,7 @@
 stages:
   - validate
   - deploy
+  - maintenance
 
 # Job to validate artifacts and run tests on merge requests
 validate-artifacts:
@@ -15,19 +16,6 @@ validate-artifacts:
     GIT_STRATEGY: clone
 
   script:
-    - |
-      if [ ! -f "service/artifacts/milestone2_cf.pkl.gz" ]; then
-        echo "ERROR: Reference artifact service/artifacts/milestone2_cf.pkl.gz not found!"
-        echo "Please ensure the artifacts file exists in service/artifacts/"
-        exit 1
-      fi
-      
-      if [ ! -f "service/artifacts/milestone2_ml.pkl.gz" ]; then
-        echo "ERROR: Reference artifact service/artifacts/milestone2_ml.pkl.gz not found!"
-        echo "Please ensure the artifacts file exists in service/artifacts/"
-        exit 1
-      fi
-
     # Check if test infrastructure exists
     - |
       if [ ! -f "Dockerfile.test" ] || [ ! -d "tests" ]; then
@@ -87,7 +75,43 @@ deploy-to-server:
       chmod +x run.sh stop.sh
       sh stop.sh || true
       sh run.sh
+      ./rollout.sh --minor-release
 
       echo "Deployment completed successfully."
   
+  allow_failure: false
+
+# Scheduled job to roll out new model to production
+# Since there's no automatic training yet, what this does currently is just restart the v1 container
+restart-container:
+  stage: maintenance
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  script:
+    - echo "Scheduled restart of container A with window shifting..."
+
+    # Navigate to the deployment directory
+    - |
+      cd ~
+      
+      # Check if team-7 directory exists
+      if [ ! -d "team-7" ]; then
+        echo "team-7 directory not found, cloning repository..."
+        git clone git@gitlab.cs.mcgill.ca:comp585_2025f/team-7.git
+      fi
+      
+      # Navigate to milestone3 directory
+      echo "Rolling out new version of the model..."
+      cd team-7/milestone3
+      
+      # Make restart script executable and run it
+      chmod +x rollout.sh
+      ./rollout.sh
+      
+      echo "Rollout completed successfully."
+
   allow_failure: false

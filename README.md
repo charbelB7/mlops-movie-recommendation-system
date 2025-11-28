@@ -20,7 +20,6 @@ The service by default runs on port 8080.
 #### Windows
 
 ```
-cd milestone2
 .\run.bat
 ```
 
@@ -29,7 +28,6 @@ To stop the service, use `.\stop.bat`.
 #### Linux/Mac
 
 ```
-cd milestone2
 chmod +x run.sh stop.sh
 ./run.sh
 ```
@@ -39,7 +37,6 @@ To stop the service, use `./stop.sh`.
 ### Without Docker
 
 ```
-cd milestone2/service
 pip install -r requirements.txt
 ltt install torch
 python app.py
@@ -56,29 +53,29 @@ python app.py
 - **Inference:** For a user, we score candidates by summing neighbor-similarity × user’s interaction score over the user’s seen items; exclude already watched items; pad with popularity.
 
 ### Important Files
-- `milestone2/model` — code for training the recommendation model
-  - `milestone2/model/train_item_cf.py` — script to train the collaborative filtering version of the model (AKA as Milestone 2 CF).
-  - `milestone2/model/train_item_cf_ml.py` — script to train the ML version of the model (AKA as Milestone 2 ML).
-  - `milestone2/model/data` — Merged dataset, both training and testing
-- `milestone2/service` — code for the recommendation service
-  - `milestone2/service/app.py` — main Flask app with endpoint definitions
-  - `milestone2/service/artifacts` — model artifacts. These files are automatically created by training, and are not meant to be manually edited.
-- `milestone2/tests` — data quality, unit and integration tests for the service
-- `milestone2/evaluation` — offline training and comparison pipeline for Milestone 1/2 models. See the README in that directory for usage details.
-- `milestone2/monitoring` — Kafka stream monitoring service. Is run alongside the recommendation service to collect and visualize metrics.
-- `milestone2/grafana` — Grafana dashboard configuration for monitoring the service.
-- `milestone2/prometheus` — Prometheus configuration for monitoring the service.
-- `milestone2/docker-compose.yml` — builds and runs the service.
+- `model/` — code for training the recommendation model
+  - `model/train_item_cf.py` — script to train the collaborative filtering version of the model (AKA as milestone 3 CF).
+  - `model/train_item_cf_ml.py` — script to train the ML version of the model (AKA as milestone 3 ML).
+  - `model/data` — Merged dataset, both training and testing
+- `service/` — code for the recommendation service
+  - `service/app.py` — main Flask app with endpoint definitions
+  - `service/.artifacts` — model artifacts. These files are automatically created by training, and are not meant to be manually edited.
+- `tests/` — data quality, unit and integration tests for the service
+- `evaluation/` — offline training and comparison pipeline for Milestone 1/2 models. See the README in that directory for usage details.
+- `monitoring/` — Kafka stream monitoring service. Is run alongside the recommendation service to collect and visualize metrics.
+- `grafana/` — Grafana dashboard configuration for monitoring the service.
+- `prometheus/` — Prometheus configuration for monitoring the service.
+- `docker-compose.yml` — builds and runs the service.
 
 
 ## Testing
-You can find pytest-based unit tests for the service in `milestone2/tests/`. There are two types of tests:
+You can find pytest-based unit tests for the service in `tests/`. There are two types of tests:
 - `unit`: unit tests (fast, isolated tests)
   - `tests/service`
 - `integration`: integration tests (slower, tests actual service)
   - `tests/test_integration.py`
 
-To execute test commands below, first `cd` to the `milestone2/` directory, then make sure to install dependencies:
+To execute test commands below, first `cd` to the `` directory, then make sure to install dependencies:
 ```
 pip install -r tests/requirements.txt
 pip install -r service/requirements.txt
@@ -92,8 +89,10 @@ pytest -m unit
 ### Run Integration Tests
 To run integration tests, ensure the following environment variable is set:
 ```
-ARTIFACT_PATH=artifacts/milestone2_cf.pkl.gz
+ARTIFACT_PATH=.artifacts/model_b.pkl.gz
 ```
+
+**TODO**: Instructions to download the artifacts locally.
 
 ```
 pytest -m integration
@@ -125,19 +124,19 @@ you tell it not to), evaluate them, and print a summary table.
 #### Linux / macOS
 
 ```bash
-cd team-7/milestone2/evaluation
+cd evaluation
 ./run_evaluation.sh
 ```
 
 #### Windows (PowerShell)
 
 ```powershell
-cd team-7/milestone2/evaluation
+cd evaluation
 .\run_evaluation.bat
 ```
 
 The first run can take several minutes because artifacts are built from scratch.
-Subsequent runs reuse the artifacts in `milestone2/evaluation/results/` unless you pass
+Subsequent runs reuse the artifacts in `evaluation/results/` unless you pass
 `--force-train`. By default, metrics are broken down by cold/warm/mixed user
 cohorts; use `--no-segments` to evaluate all test users as a single group.
 
@@ -150,13 +149,13 @@ cohorts; use `--no-segments` to evaluate all test users as a single group.
 - `run_model_pipeline.py` – library entrypoint used by the CLI. Returns the
   metrics dictionary if you want to import the pipeline in notebooks.
 - `train_models.py` – trains Milestone 1, Milestone 2 CF, and Milestone 2 ML
-  models, storing results in `milestone2/evaluation/results/` by default. The helper scripts
+  models, storing results in `evaluation/results/` by default. The helper scripts
   `train_models.sh` and `train_models.ps1` simply forward to this module.
 - `run_evaluation.sh` / `run_evaluation.bat` – convenience wrappers that invoke
   `compare_models.py`. Set the `PYTHON` environment variable if you need a
   specific interpreter.
 
-Artifacts and evaluation JSON files are stored in `milestone2/evaluation/results/` unless you
+Artifacts and evaluation JSON files are stored in `evaluation/results/` unless you
 override `--output-dir`. The consolidated metrics snapshot is named
 `comparison_segmented.json` and includes per-model and per-segment statistics
 along with Milestone 2 ML deltas vs the hybrid CF model.

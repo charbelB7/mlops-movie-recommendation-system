@@ -3,8 +3,9 @@ REM Stop and remove containers and networks.
 docker-compose down
 
 REM Remove the built images
-docker rmi milestone2-v1
-docker rmi milestone2-v2
+docker rmi team-7-service_a
+docker rmi team-7-service_b
+docker rmi team-7-kafka_monitor
 
 REM Remove the proxy
 docker rmi nginx
