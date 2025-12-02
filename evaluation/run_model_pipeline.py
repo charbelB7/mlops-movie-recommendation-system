@@ -684,10 +684,6 @@ def run_pipeline(
     segments: Dict[str, Dict[int, Set[str]]]
     if evaluate_segments_flag:
         # Use the first dual artifact to determine warm/cold split for evaluation consistency
-        # Or just use the test interactions directly if we define cold/warm by history in test set?
-        # Typically we define warm/cold based on TRAINING history.
-        # So we should use the user_histories from the artifact.
-        
         ref_artifacts = load_artifact(dual_files[0])
         warm_user_ids = set(
             int(uid) for uid in ref_artifacts.get("user_histories", {}).keys()
@@ -707,6 +703,43 @@ def run_pipeline(
             "warm_users": warm_interactions,
             "mixed_users": test_interactions,
         }
+
+        # Fairness / Demographic Segments
+        user_attrs = ref_artifacts.get("user_attributes", {})
+        
+        # 1. Gender Segments
+        gender_segments = defaultdict(dict)
+        for uid, items in test_interactions.items():
+            attrs = user_attrs.get(uid, {})
+            gender = attrs.get("gender", "unknown")
+            gender_segments[f"gender_{gender}"][uid] = items
+        segments.update(gender_segments)
+
+        # 2. Age Segments
+        age_segments = defaultdict(dict)
+        for uid, items in test_interactions.items():
+            attrs = user_attrs.get(uid, {})
+            age = attrs.get("age_bucket", "unknown")
+            age_segments[f"age_{age}"][uid] = items
+        segments.update(age_segments)
+
+        # 3. Occupation Segments (Top 5 most common to avoid clutter)
+        occupation_counts = defaultdict(int)
+        for uid in test_interactions:
+            attrs = user_attrs.get(uid, {})
+            occupation_counts[attrs.get("occupation", "unknown")] += 1
+        
+        top_occupations = sorted(occupation_counts.items(), key=lambda x: x[1], reverse=True)[:5]
+        top_occ_keys = {k for k, _ in top_occupations}
+
+        occupation_segments = defaultdict(dict)
+        for uid, items in test_interactions.items():
+            attrs = user_attrs.get(uid, {})
+            occ = attrs.get("occupation", "unknown")
+            if occ in top_occ_keys:
+                occupation_segments[f"occupation_{occ}"][uid] = items
+        segments.update(occupation_segments)
+
     else:
         segments = {"all_users": test_interactions}
 
