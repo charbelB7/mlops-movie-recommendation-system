@@ -107,7 +107,7 @@ The tests achieve 100% coverage on the service code, except for `app.py`. The la
 
 ## Offline Evaluation
 
-The evaluation suite trains and benchmarks the models we ship:
+The evaluation suite trains and benchmarks the models we ship. It now supports **evaluating the last 3 generated model versions** to track performance over time.
 
 - **Milestone 1 CF** – legacy collaborative filtering baseline. (no longer deployed)
 - **Milestone 2 CF** – hybrid collaborative filtering with demographic boosts.
@@ -115,6 +115,8 @@ The evaluation suite trains and benchmarks the models we ship:
     - **Cold Users**: Users with < 3 interactions. Uses a model trained with masked user IDs to rely on item/demographic features.
     - **Warm Users**: Users with >= 3 interactions. Uses a standard hybrid model.
     - **Router**: Automatically routes requests to the appropriate model based on user history length.
+
+**Artifact Versioning**: Artifacts now use ISO 8601 timestamps (e.g., `YYYY-MM-DDTHH-MM-SS`) for better tracking.
 
 ### Fairness Evaluation
 We now evaluate model fairness by segmenting users based on demographics:
@@ -177,7 +179,6 @@ along with Milestone 2 ML deltas vs the hybrid CF model.
 
 Common flags for `compare_models.py`:
 
-- `--force-train` – retrain models even if artifacts already exist.
 - `--skip-train` – reuse existing artifacts and only run evaluation.
 - `--ml-epochs`, `--ml-batch-size`, `--ml-lr` – override neural recommender
     hyperparameters when training the Milestone 2 ML model.

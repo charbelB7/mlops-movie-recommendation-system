@@ -638,8 +638,8 @@ def find_recent_artifacts(name_prefix: str, count: int, output_dir: Path) -> Lis
 
 def run_pipeline(
     *,
-    force_train: bool = False,
     skip_train: bool = False,
+    only_train: bool = False,
     evaluate_segments_flag: bool = True,
     output_dir: Path | None = None,
     verbose: bool = True,
@@ -661,6 +661,11 @@ def run_pipeline(
             ml_lr=ml_lr,
             ml_negatives=ml_negatives,
         )
+        
+    if only_train:
+        if verbose:
+            print("Training complete. Exiting as --only-train was specified.")
+        return {}
 
     if verbose:
         print("\nLoading artifacts...")
@@ -804,14 +809,14 @@ def parse_args() -> argparse.Namespace:
         description="Train milestone models and evaluate their recommendation quality"
     )
     parser.add_argument(
-        "--force-train",
+        "--only-train",
         action="store_true",
-        help="Retrain models even if artifacts exist",
+        help="Run training only and exit without evaluation.",
     )
     parser.add_argument(
         "--skip-train",
         action="store_true",
-        help="Do not trigger training; requires existing artifacts",
+        help="Skip training and only run evaluation.",
     )
     parser.add_argument(
         "--no-segments",
@@ -859,8 +864,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     run_pipeline(
-        force_train=args.force_train,
         skip_train=args.skip_train,
+        only_train=args.only_train,
         evaluate_segments_flag=not args.no_segments,
         output_dir=args.output_dir,
         verbose=not args.quiet,

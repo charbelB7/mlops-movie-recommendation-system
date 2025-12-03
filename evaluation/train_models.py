@@ -57,6 +57,7 @@ def run_command(cmd: Sequence[str], description: str) -> None:
 
 
 def ensure_dataset(path: Path) -> Path:
+    print(f"DEBUG: Checking dataset path: {path}")
     if path.exists():
         return path
     alt = path.with_suffix(".csv")
@@ -170,8 +171,8 @@ def train_milestone2_dual(
 def train_all(
     *,
     output_dir: Path | None = None,
-    skip_m1: bool = False,
-    skip_m2_cf: bool = False,
+    skip_m1: bool = True,
+    skip_m2_cf: bool = True,
     skip_m2_dual: bool = False,
     ml_epochs: int = DEFAULT_ML_EPOCHS,
     ml_batch_size: int = DEFAULT_ML_BATCH_SIZE,
@@ -216,14 +217,14 @@ def parse_args() -> argparse.Namespace:
         description="Train Milestone 1 and Milestone 2 models"
     )
     parser.add_argument(
-        "--skip-m1",
+        "--train-m1",
         action="store_true",
-        help="Skip Milestone 1 training",
+        help="Train Milestone 1 model (default: False)",
     )
     parser.add_argument(
-        "--skip-m2-cf",
+        "--train-m2-cf",
         action="store_true",
-        help="Skip Milestone 2 CF training",
+        help="Train Milestone 2 CF model (default: False)",
     )
     parser.add_argument(
         "--skip-m2-dual",
@@ -267,8 +268,8 @@ def main() -> None:
     args = parse_args()
     train_all(
         output_dir=args.output_dir,
-        skip_m1=args.skip_m1,
-        skip_m2_cf=args.skip_m2_cf,
+        skip_m1=not args.train_m1,
+        skip_m2_cf=not args.train_m2_cf,
         skip_m2_dual=args.skip_m2_dual,
         ml_epochs=args.ml_epochs,
         ml_batch_size=args.ml_batch_size,
