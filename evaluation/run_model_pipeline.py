@@ -523,9 +523,27 @@ class DualModelRecommender:
         return recommendations[:topn]
 
 
+def generate_all_recommendations(
+    models: List[Tuple[str, Callable[[int, int], List[str]]]],
+    users: Set[int],
+    k: int,
+    verbose: bool = True,
+) -> Dict[str, Dict[int, List[str]]]:
+    all_recs = defaultdict(dict)
+    total_users = len(users)
+    for model_name, recommend_fn in models:
+        if verbose:
+            print(f"  Pre-computing recommendations for {model_name}...")
+        for idx, uid in enumerate(users, start=1):
+            all_recs[model_name][uid] = recommend_fn(uid, k)
+            if verbose and idx % 1000 == 0:
+                print(f"    Progress: {idx}/{total_users} users")
+    return all_recs
+
+
 def evaluate_model(
     model_name: str,
-    recommend_fn: Callable[[int, int], List[str]],
+    recommendations: Dict[int, List[str]],
     interactions: Dict[int, Set[str]],
     k_values: Sequence[int],
     verbose: bool = True,
@@ -536,13 +554,11 @@ def evaluate_model(
         print(f"  Evaluating {model_name} on {len(interactions)} users")
 
     for idx, (uid, relevant) in enumerate(interactions.items(), start=1):
-        recs = recommend_fn(uid, MAX_K)
+        recs = recommendations.get(uid, [])
         for k in k_values:
             metrics_by_k[k]["precision"].append(precision_at_k(recs, relevant, k))
             metrics_by_k[k]["recall"].append(recall_at_k(recs, relevant, k))
             metrics_by_k[k]["ndcg"].append(ndcg_at_k(recs, relevant, k))
-        if verbose and idx % 100 == 0:
-            print(f"    Progress: {idx}/{len(interactions)} users")
 
     aggregated = {
         "metrics": {
@@ -570,7 +586,7 @@ def evaluate_model(
 
 
 def evaluate_segments(
-    models: List[Tuple[str, Callable[[int, int], List[str]]]],
+    precomputed_recs: Dict[str, Dict[int, List[str]]],
     segments: Dict[str, Dict[int, Set[str]]],
     k_values: Sequence[int],
     verbose: bool = True,
@@ -595,9 +611,9 @@ def evaluate_segments(
             segment_results[segment_name] = summary
             continue
 
-        for model_name, recommend_fn in models:
+        for model_name, recs in precomputed_recs.items():
             summary["models"][model_name] = evaluate_model(
-                model_name, recommend_fn, interactions, k_values, verbose=verbose
+                model_name, recs, interactions, k_values, verbose=verbose
             )
         segment_results[segment_name] = summary
     return segment_results
@@ -755,13 +771,22 @@ def run_pipeline(
         models.append(("milestone2_cf", lambda uid, topn: recommend_m2_cf(uid, topn, m2_cf_artifacts)))
 
     # Add last 3 dual models
+    # Add last 3 dual models
     for i, path in enumerate(dual_files):
         artifacts = load_artifact(path)
         recommender = DualModelRecommender(artifacts)
         name = f"dual_model_v{i+1}" # v1 is latest
         models.append((name, recommender.recommend))
 
-    segment_results = evaluate_segments(models, segments, K_VALUES, verbose=verbose)
+    if verbose:
+        print("\nPre-computing recommendations for all users...")
+    
+    all_test_users = set(test_interactions.keys())
+    precomputed_recs = generate_all_recommendations(
+        models, all_test_users, MAX_K, verbose=verbose
+    )
+
+    segment_results = evaluate_segments(precomputed_recs, segments, K_VALUES, verbose=verbose)
     
     # Compute improvements of latest dual model vs CF
     improvements_vs_cf = {}
