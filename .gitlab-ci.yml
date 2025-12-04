@@ -101,10 +101,6 @@ train_model:
   interruptible: true
 
   needs: ["download_data"]
-  
-  variables:
-    # skip LFS smudge, very important for data files to be pulled correctly (temporary solution before cloud anyway)
-    GIT_LFS_SKIP_SMUDGE: 0
 
   script:
     - echo "Training model..."
@@ -156,8 +152,8 @@ deploy_service:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
 
-    # For testing
-    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
+    # For testing, currently commented out to test the other path
+    # - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
   interruptible: true
 
@@ -193,8 +189,8 @@ deploy_rollout:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
-    # For testing, currently commented out to test the other path
-    # - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
+    # For testing
+    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
   interruptible: true
 
@@ -206,6 +202,10 @@ deploy_rollout:
     # Navigate to the deployment directory
     - |
       cd ~
+      
+      # Temporary, for testing purposes
+      git fetch --all
+      git reset --hard origin/sfeng/maintenance-ci
       
       # Navigate to team-7 directory
       echo "Rolling out new version of the model..."
