@@ -76,7 +76,7 @@ download_artifacts:
 
   interruptible: true
 
-  needs: []
+  needs: ["upload_artifacts"]
 
   script:
     - |
