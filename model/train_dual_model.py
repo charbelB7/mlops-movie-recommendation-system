@@ -8,7 +8,7 @@ import os
 import pickle
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple, Any
 
 import numpy as np
 import pandas as pd
@@ -442,7 +442,7 @@ def train_single_model(
 
 def train(args: argparse.Namespace) -> None:
     here = os.path.dirname(os.path.abspath(__file__))
-    data_dir = os.path.join(here, "data")
+    data_dir = os.path.join(here, ".data")
 
     if args.train is None:
         candidates = [

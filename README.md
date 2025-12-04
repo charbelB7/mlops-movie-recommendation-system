@@ -58,13 +58,16 @@ python app.py
   - `model/train_item_cf.py` — script to train the collaborative filtering version of the model (AKA as Milestone 2 CF).
   - `model/train_item_cf_ml.py` — script to train the ML version of the model (AKA as Milestone 2 ML).
   - `model/train_dual_model.py` — script to train the Dual Model (Cold/Warm).
-  - `model/data` — Merged dataset, both training and testing
+  - `model/train_models.py` — helper script to train a selection of models above.
+  - `run_model_pipeline.py` — helper script to (optionally) train and (optionally) evaluate the models.
+  - `model/.data` (generated) — Merged dataset, both training and testing
+  - `model/.artifacts` (generated) — model artifacts.
+  - `model/.evaluation` (generated) — evaluation results.
 - `service` — code for the recommendation service
   - `service/app.py` — main Flask app with endpoint definitions
   - `service/recommendation.py` — core recommendation logic (DualModelRecommender).
-  - `service/artifacts` — model artifacts. These files are automatically created by training, and are not meant to be manually edited.
+  - `service/.artifacts` (generated) — model artifacts.
 - `tests` — data quality, unit and integration tests for the service
-- `evaluation` — offline training and comparison pipeline for Milestone 1/2 models. See the README in that directory for usage details.
 - `monitoring` — Kafka stream monitoring service. Is run alongside the recommendation service to collect and visualize metrics.
 - `grafana` — Grafana dashboard configuration for monitoring the service.
 - `prometheus` — Prometheus configuration for monitoring the service.
@@ -131,48 +134,23 @@ Every run computes precision, recall, and NDCG at K ∈ {5, 10, 20} for:
 2.  **User History Segments** (Cold vs. Warm vs. Mixed)
 3.  **Demographic Segments** (Fairness Check)
 
-Results are written to `evaluation/results/comparison_segmented.json`.
+Results are written to `model/.evaluation/comparison_segmented.json`.
 
 ### Quick Start
 
 The comparison entrypoint lives in this directory. It will train models (unless
 you tell it not to), evaluate them, and print a summary table.
 
-#### Linux / macOS
-
 ```bash
-cd evaluation
-./run_evaluation.sh
-```
-
-#### Windows (PowerShell)
-
-```powershell
-cd evaluation
-.\run_evaluation.bat
+python model/run_model_pipeline.py
 ```
 
 The first run can take several minutes because artifacts are built from scratch.
-Subsequent runs reuse the artifacts in `evaluation/results/` unless you pass
-`--force-train`. By default, metrics are broken down by cold/warm/mixed user
-cohorts; use `--no-segments` to evaluate all test users as a single group.
+Subsequent runs reuse the artifacts in `.artifacts/` if you pass `--skip-train`.
+By default, metrics are broken down by cold/warm/mixed user cohorts;
+use `--no-segments` to evaluate all test users as a single group.
 
-### Scripts
-
-- `compare_models.py` – primary CLI for training (optional) and evaluation.
-  Reports metrics for cold/warm/mixed users by default; use `--no-segments` to
-  evaluate all test users as a single cohort. Use `--skip-train` when you only
-  want to re-evaluate existing artifacts.
-- `run_model_pipeline.py` – library entrypoint used by the CLI. Returns the
-  metrics dictionary if you want to import the pipeline in notebooks.
-- `train_models.py` – trains Milestone 1, Milestone 2 CF, and Milestone 2 ML
-  models, storing results in `evaluation/results/` by default. The helper scripts
-  `train_models.sh` and `train_models.ps1` simply forward to this module.
-- `run_evaluation.sh` / `run_evaluation.bat` – convenience wrappers that invoke
-  `compare_models.py`. Set the `PYTHON` environment variable if you need a
-  specific interpreter.
-
-Artifacts and evaluation JSON files are stored in `evaluation/results/` unless you
+Evaluation JSON files are stored in `.evaluation/` unless you
 override `--output-dir`. The consolidated metrics snapshot is named
 `comparison_segmented.json` and includes per-model and per-segment statistics
 along with Milestone 2 ML deltas vs the hybrid CF model.
@@ -186,7 +164,7 @@ Common flags for `compare_models.py`:
     hyperparameters when training the Milestone 2 ML model.
 - `--ml-negatives` – control how many negative samples are generated per positive
     interaction when training the ML model.
-- `--output-dir PATH` – store artifacts and metrics in a custom directory.
+- `--output-dir PATH` – store metrics in a custom directory.
 - `--quiet` – reduce logging from the training pipeline.
 
 ## Monitoring

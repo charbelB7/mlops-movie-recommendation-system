@@ -9,25 +9,24 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, Sequence
 
-# Corrected paths for team-7 structure
-ROOT_DIR = Path(__file__).resolve().parent.parent
-MODEL_DIR = ROOT_DIR / "model"
-DEFAULT_OUTPUT_DIR = ROOT_DIR / "evaluation" / "results"
+PARENT_DIR = Path(__file__).resolve().parent
+DEFAULT_DATA_DIR = PARENT_DIR / '.data'
+DEFAULT_OUTPUT_DIR = PARENT_DIR / ".artifacts"
 
 # Assuming M1 script is also in model/ or we just use the same one
-M1_TRAIN_SCRIPT = MODEL_DIR / "train_item_cf.py"
-M2_CF_TRAIN_SCRIPT = MODEL_DIR / "train_item_cf.py"
-M2_ML_TRAIN_SCRIPT = MODEL_DIR / "train_item_cf_ml.py"
-M2_DUAL_TRAIN_SCRIPT = MODEL_DIR / "train_dual_model.py"
+M1_TRAIN_SCRIPT = PARENT_DIR / "train_item_cf.py"
+M2_CF_TRAIN_SCRIPT = PARENT_DIR / "train_item_cf.py"
+M2_ML_TRAIN_SCRIPT = PARENT_DIR / "train_item_cf_ml.py"
+M2_DUAL_TRAIN_SCRIPT = PARENT_DIR / "train_dual_model.py"
 
 # Data paths
 # Original code had MILESTONE1_DIR / "model" / "data" / "clean_data.parquet"
 # In team-7/model/data, let's see what we have.
 # list_dir output for model/data was not fully shown but numChildren=14.
 # We'll assume standard locations.
-M1_DATA = MODEL_DIR / "data" / "clean_data.parquet"
-M2_TRAIN_DATA = MODEL_DIR / "data" / "Train" / "clean_data.parquet"
-M2_USER_DATA = MODEL_DIR / "data" / "user_data.csv"
+M1_DATA = DEFAULT_DATA_DIR / "clean_data.parquet"
+M2_TRAIN_DATA = DEFAULT_DATA_DIR / "Train" / "clean_data.parquet"
+M2_USER_DATA = DEFAULT_DATA_DIR / "user_data.csv"
 
 DEFAULT_K = 100
 DEFAULT_ALPHA = 0.7

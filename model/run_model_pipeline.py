@@ -6,7 +6,6 @@ import argparse
 import gzip
 import json
 import pickle
-import sys
 from collections import defaultdict
 import math
 from datetime import datetime
@@ -21,21 +20,18 @@ from train_models import (
     DEFAULT_ML_BATCH_SIZE,
     DEFAULT_ML_EPOCHS,
     DEFAULT_ML_LR,
-    DEFAULT_OUTPUT_DIR,
     DEFAULT_ML_NEGATIVES,
-    generate_artifact_path,
     train_all,
 )
 
-# Corrected paths for team-7 structure
-ROOT_DIR = Path(__file__).resolve().parent.parent
-MODEL_DIR = ROOT_DIR / "model"
-if str(MODEL_DIR) not in sys.path:
-    sys.path.insert(0, str(MODEL_DIR))
-
 from ml_model import HybridRecModel  # type: ignore[import]
 
-M2_TEST_DATA = MODEL_DIR / "data" / "Test" / "clean_data.parquet"
+SELF_DIR = Path(__file__).resolve().parent
+DEFAULT_DATA_DIR = SELF_DIR / '.data'
+DEFAULT_ARTIFACTS_DIR = SELF_DIR / 'artifacts'
+DEFAULT_EVALUATION_DIR = SELF_DIR / '.evaluation'
+
+DEFAULT_TEST_DATA = DEFAULT_DATA_DIR / "Test" / "clean_data.parquet"
 K_VALUES = [5, 10, 20]
 MAX_K = max(K_VALUES)
 LOW_HISTORY_THRESHOLD = 3
@@ -75,7 +71,7 @@ def ensure_dataset(path: Path) -> Path:
 
 
 def load_test_interactions(min_positive: int = 1) -> Dict[int, Set[str]]:
-    test_path = ensure_dataset(M2_TEST_DATA)
+    test_path = ensure_dataset(DEFAULT_TEST_DATA)
     df = (
         pd.read_parquet(test_path)
         if test_path.suffix == ".parquet"
@@ -664,11 +660,11 @@ def run_pipeline(
     ml_lr: float = DEFAULT_ML_LR,
     ml_negatives: int = DEFAULT_ML_NEGATIVES,
 ) -> Dict[str, Any]:
-    out_dir = output_dir or DEFAULT_OUTPUT_DIR
+    out_dir = output_dir or DEFAULT_EVALUATION_DIR
 
     if not skip_train:
         train_all(
-            output_dir=out_dir,
+            output_dir=DEFAULT_ARTIFACTS_DIR,
             skip_m1=True, # Assuming we don't need to retrain M1 every time
             skip_m2_cf=True, # Assuming we don't need to retrain M2 CF every time
             skip_m2_dual=False,
@@ -687,14 +683,14 @@ def run_pipeline(
         print("\nLoading artifacts...")
     
     # Find latest M1 and M2_CF (assuming they exist or were trained previously)
-    m1_files = find_recent_artifacts("milestone1_cf", 1, out_dir)
-    m2_cf_files = find_recent_artifacts("milestone2_cf", 1, out_dir)
+    m1_files = find_recent_artifacts("milestone1_cf", 1, DEFAULT_ARTIFACTS_DIR)
+    m2_cf_files = find_recent_artifacts("milestone2_cf", 1, DEFAULT_ARTIFACTS_DIR)
     
     m1_artifacts = load_artifact(m1_files[0]) if m1_files else {}
     m2_cf_artifacts = load_artifact(m2_cf_files[0]) if m2_cf_files else {}
 
     # Find last 3 Dual Model artifacts
-    dual_files = find_recent_artifacts("milestone2_dual", 3, out_dir)
+    dual_files = find_recent_artifacts("milestone2_dual", 3, DEFAULT_ARTIFACTS_DIR)
     
     if not dual_files:
         print("No Dual Model artifacts found. Please run training.")
@@ -851,7 +847,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=DEFAULT_OUTPUT_DIR,
+        default=DEFAULT_EVALUATION_DIR,
         help="Directory for storing artifacts and evaluation results",
     )
     parser.add_argument(

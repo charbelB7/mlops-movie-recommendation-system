@@ -70,6 +70,7 @@
 # Pytest coverage data
 **/.coverage
 
-# Model artifacts
-# This folder will be ignored once we have full cloud integration
+# Model data and artifacts
+# These folders will be ignored once we have full cloud integration.
+# **/.data
 # **/.artifacts
