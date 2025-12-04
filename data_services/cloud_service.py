@@ -211,8 +211,8 @@ def main():
     s3 = CloudService()
     
     # Get absolute paths relative to milestone2 directory
-    model_data_dir = get_project_path("model", "data")
-    artifacts_dir = get_project_path("service", "artifacts")
+    model_data_dir = get_project_path("model", ".data")
+    artifacts_dir = get_project_path("service", ".artifacts")
     
     if args.fetch:
         if args.fetch == "data":

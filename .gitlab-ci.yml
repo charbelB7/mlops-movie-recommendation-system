@@ -1,10 +1,9 @@
 stages:
   - validate
   - deploy
-  - maintenance
 
 # Job to validate artifacts and run tests on merge requests
-validate-artifacts:
+validation:
   stage: validate
 
   rules:
@@ -42,14 +41,112 @@ validate-artifacts:
 
   allow_failure: false
 
-# Job to deploy to production server
-deploy-to-server:
+# Download data from cloud for model training
+download_data:
   stage: deploy
   
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    # For testing
+    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
   interruptible: true
+
+  script:
+    - echo "Downloading training data from cloud..."
+    # TODO: Implement cloud data download
+    - echo "PLACEHOLDER: Cloud data download not yet implemented"
+  
+  allow_failure: false
+
+# Download artifacts from cloud for service deployment
+download_artifacts:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    # For testing
+    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
+
+  interruptible: true
+
+  needs: []
+
+  script:
+    - echo "Downloading model artifacts from cloud..."
+    # TODO: Implement cloud artifact download
+    - echo "PLACEHOLDER: Cloud artifact download not yet implemented"
+  
+  allow_failure: false
+
+# Train model using Docker
+train_model:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    # For testing
+    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
+
+  interruptible: true
+
+  needs: ["download_data"]
+
+  script:
+    - echo "Training model..."
+    
+    # Build model training Docker image
+    - echo "Building model training Docker image..."
+    - docker build -f model/Dockerfile -t model-trainer:latest ./model
+
+    # Run model training
+    - echo "Running model training..."
+    - docker run --rm -v $(pwd)/model/.artifacts:/model/.artifacts model-trainer:latest
+
+    # Cleanup
+    - echo "Cleaning up Docker images..."
+    - docker rmi model-trainer:latest || true
+
+    - echo "Model training completed successfully."
+  
+  allow_failure: false
+
+# Upload trained artifacts to cloud
+upload_artifacts:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    # For testing
+    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
+
+  interruptible: true
+
+  needs: ["train_model"]
+
+  script:
+    - echo "Uploading model artifacts to cloud..."
+    # TODO: Implement cloud artifact upload
+    - echo "PLACEHOLDER: Cloud artifact upload not yet implemented"
+  
+  allow_failure: false
+
+# Deploy service to production server
+deploy_service:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    # For testing
+    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
+
+  interruptible: true
+
+  needs: ["download_artifacts", "upload_artifacts"]
   
   script:
     - echo "Deploying to production server..."
@@ -58,12 +155,6 @@ deploy-to-server:
     - |
       cd ~
       
-      # Check if team-7 directory exists
-      if [ ! -d "team-7" ]; then
-        echo "team-7 directory not found, cloning repository..."
-        git clone git@gitlab.cs.mcgill.ca:comp585_2025f/team-7.git
-      fi
-      
       # Checkout main and pull latest changes
       echo "Updating repository..."
       cd team-7
@@ -71,42 +162,38 @@ deploy-to-server:
       git reset --hard origin/main
       
       # Run the deployment script
-      echo "Starting the service..."
+      echo "Restarting the service..."
       chmod +x run.sh stop.sh
       sh stop.sh || true
       sh run.sh
-      ./rollout.sh --minor-release
 
       echo "Deployment completed successfully."
   
   allow_failure: false
 
-# Scheduled job to roll out new model to production
-# Since there's no automatic training yet, what this does currently is just restart the v1 container
-restart-container:
-  stage: maintenance
+# Roll out new model to production (scheduled maintenance)
+deploy_rollout:
+  stage: deploy
 
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+    # For testing, currently commented out to test the other path
+    # - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
   interruptible: true
 
+  needs: ["download_artifacts", "upload_artifacts"]
+
   script:
-    - echo "Scheduled restart of container A with window shifting..."
+    - echo "Scheduled rollout of new model version..."
 
     # Navigate to the deployment directory
     - |
       cd ~
       
-      # Check if team-7 directory exists
-      if [ ! -d "team-7" ]; then
-        echo "team-7 directory not found, cloning repository..."
-        git clone git@gitlab.cs.mcgill.ca:comp585_2025f/team-7.git
-      fi
-      
-      # Navigate to milestone3 directory
+      # Navigate to team-7 directory
       echo "Rolling out new version of the model..."
-      cd team-7/milestone3
+      cd team-7
       
       # Make restart script executable and run it
       chmod +x rollout.sh
