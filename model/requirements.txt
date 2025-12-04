@@ -6,7 +6,7 @@ pyarrow==21.0.0
 fastparquet==2024.11.0
 confluent_kafka==2.12.1
 kafka-python==2.2.15
-requests==2.32.3
+requests==2.32.4
 datetime==5.5
 argparse==1.4.0
 pydantic==2.12.3
@@ -16,4 +16,4 @@ google-auth-oauthlib==1.2.2
 google-auth==2.41.1
 matplotlib==3.10.7
 seaborn==0.13.2
-torch==2.9.0
+light-the-torch==0.8.0

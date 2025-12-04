@@ -267,7 +267,7 @@ def parse_hidden_dims(raw: str) -> List[int]:
 
 def train(args: argparse.Namespace) -> None:
     here = os.path.dirname(os.path.abspath(__file__))
-    data_dir = os.path.join(here, "data")
+    data_dir = os.path.join(here, ".data")
 
     if args.train is None:
         candidates = [

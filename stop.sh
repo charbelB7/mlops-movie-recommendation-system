@@ -1,9 +1,10 @@
 # Stop and remove containers and networks.
 docker-compose down
 
-# Remove the built images for v1 and v2 services
-docker rmi milestone2-v1
-docker rmi milestone2-v2
+# Remove the built images
+docker rmi team-7-service_a
+docker rmi team-7-service_b
+docker rmi team-7-kafka_monitor
 
 # Remove the proxy
 docker rmi nginx

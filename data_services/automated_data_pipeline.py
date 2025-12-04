@@ -13,7 +13,6 @@ Can run in parallel with kafka_monitor.py
 
 import re
 import os
-import sys
 import time
 import threading
 import argparse
@@ -746,7 +745,7 @@ class AutomatedDataPipeline:
         except Exception as e:
             print(f"[{datetime.now()}] Error uploading to S3: {e}")
     
-    def trim_dataset_to_max_size(self, df: pd.DataFrame, new_entries_count: int) -> pd.DataFrame:
+    def trim_dataset_to_max_size(self, df: pd.DataFrame) -> pd.DataFrame:
         """
         Trim dataset to max_size if it exceeds the limit.
         
@@ -757,7 +756,6 @@ class AutomatedDataPipeline:
         
         Args:
             df: Combined dataset (existing + new)
-            new_entries_count: Number of new entries being added
             
         Returns:
             Trimmed DataFrame
@@ -925,8 +923,7 @@ class AutomatedDataPipeline:
         
         # Trim dataset to max_size if specified
         if self.max_size is not None:
-            new_entries_count = len(new_data)
-            combined_data = self.trim_dataset_to_max_size(combined_data, new_entries_count)
+            combined_data = self.trim_dataset_to_max_size(combined_data)
         
         # Ensure list columns are consistently lists before saving to parquet
         list_columns = ['genres_id', 'production_companies_id', 'production_countries_iso_3166_1', 

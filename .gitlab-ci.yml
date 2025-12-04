@@ -3,7 +3,7 @@ stages:
   - deploy
 
 # Job to validate artifacts and run tests on merge requests
-validate-artifacts:
+validation:
   stage: validate
 
   rules:
@@ -15,19 +15,6 @@ validate-artifacts:
     GIT_STRATEGY: clone
 
   script:
-    - |
-      if [ ! -f "service/artifacts/milestone2_cf.pkl.gz" ]; then
-        echo "ERROR: Reference artifact service/artifacts/milestone2_cf.pkl.gz not found!"
-        echo "Please ensure the artifacts file exists in service/artifacts/"
-        exit 1
-      fi
-      
-      if [ ! -f "service/artifacts/milestone2_ml.pkl.gz" ]; then
-        echo "ERROR: Reference artifact service/artifacts/milestone2_ml.pkl.gz not found!"
-        echo "Please ensure the artifacts file exists in service/artifacts/"
-        exit 1
-      fi
-
     # Check if test infrastructure exists
     - |
       if [ ! -f "Dockerfile.test" ] || [ ! -d "tests" ]; then
@@ -54,40 +41,184 @@ validate-artifacts:
 
   allow_failure: false
 
-# Job to deploy to production server
-deploy-to-server:
+# Download data from cloud for model training
+download_data:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  script:
+    - cd ~
+    - echo "Downloading training data from cloud..."
+      
+      # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
+
+    
+    # TODO: Implement cloud data download
+    - echo "PLACEHOLDER Cloud data download not yet implemented"
+  
+  allow_failure: false
+
+# Train model using Docker
+train_model:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  needs: ["download_data"]
+
+  script:
+    - cd ~
+    - echo "Training model..."
+      
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
+    
+      # Build model training Docker image
+    - echo "Building model training Docker image..."
+    - docker build -f model/Dockerfile -t model-trainer:latest ./model
+
+      # Run model training
+    - echo "Running model training..."
+    - docker run --rm -v $(pwd)/model/.artifacts:/model/.artifacts model-trainer:latest
+
+      # Cleanup
+    - echo "Cleaning up Docker images..."
+    - docker rmi model-trainer:latest || true
+
+    - echo "Model training completed successfully."
+  
+  allow_failure: false
+
+# Upload trained artifacts to cloud
+upload_artifacts:
+  stage: deploy
+  
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  needs: ["train_model"]
+
+  script:
+    - cd ~
+    - echo "Uploading model artifacts to cloud..."
+      
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
+
+    # TODO: Implement cloud artifact upload
+    - echo "PLACEHOLDER Cloud artifact upload not yet implemented"
+  
+  allow_failure: false
+
+# Download artifacts from cloud for service deployment
+download_artifacts:
+  stage: deploy
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  needs: ["upload_artifacts"]
+
+  script:
+    - cd ~
+    - echo "Downloading model artifacts from cloud..."
+
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
+
+    # TODO: Implement cloud artifact download
+    - echo "PLACEHOLDER Cloud artifact download not yet implemented"
+
+  allow_failure: false
+
+# Deploy service to production server
+deploy_service:
   stage: deploy
   
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
 
   interruptible: true
+
+  needs: ["download_artifacts"]
   
   script:
     - echo "Deploying to production server..."
     
     # Deploy the application
-    - |
-      cd ~
-      
-      # Check if team-7 directory exists
-      if [ ! -d "team-7" ]; then
-        echo "team-7 directory not found, cloning repository..."
-        git clone git@gitlab.cs.mcgill.ca:comp585_2025f/team-7.git
-      fi
+    - cd ~
       
       # Checkout main and pull latest changes
-      echo "Updating repository..."
-      cd team-7
-      git fetch --all
-      git reset --hard origin/main
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
       
-      # Run the deployment script
-      echo "Starting the service..."
-      chmod +x run.sh stop.sh
-      sh stop.sh || true
-      sh run.sh
+    # Run the deployment script
+    - echo "Restarting the service..."
+    - chmod +x run.sh stop.sh
+    - sh stop.sh || true
+    - sh run.sh
 
-      echo "Deployment completed successfully."
+    - echo "Deployment completed successfully."
   
+  allow_failure: false
+
+# Roll out new model to production (scheduled maintenance)
+deploy_rollout:
+  stage: deploy
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  needs: ["download_artifacts"]
+
+  script:
+    - echo "Scheduled rollout of new model version..."
+
+    # Navigate to the deployment directory
+    - cd ~
+      
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
+      
+    # Make restart script executable and run it
+    - chmod +x rollout.sh
+    - sh rollout.sh
+      
+    - echo "Rollout completed successfully."
+
   allow_failure: false

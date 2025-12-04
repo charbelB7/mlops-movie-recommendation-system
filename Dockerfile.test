@@ -1,7 +1,7 @@
 # Use Python 3.13 slim image as base image
 FROM python:3.13-slim
 
-ENV ARTIFACT_PATH=artifacts/milestone2_cf.pkl.gz
+ENV ARTIFACT_PATH=.artifacts/model_b.pkl.gz
 
 WORKDIR /app
 
@@ -18,6 +18,3 @@ RUN pip install --no-cache-dir -r service/requirements.txt && \
 
 # Set environment variable for test port
 ENV TEST_SERVICE_PORT=8090
-
-# Run tests by default
-CMD ["python", "-m", "pytest", "--verbose", "--tb=short"]

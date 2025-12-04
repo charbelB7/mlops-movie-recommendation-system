@@ -11,8 +11,8 @@ from recommendation import recommend_for_user
 
 app = Flask(__name__)
 
-# Get service version from environment variable, default to 'v1' for backward compatibility
-SERVICE_VERSION = os.environ.get('SERVICE_VERSION', 'v1')
+# Get service version from environment variable, default to '1.0.0' for backward compatibility
+SERVICE_VERSION = os.environ.get('SERVICE_VERSION', '1.0.0')
 
 # Service Health Metrics
 REQUEST_COUNT = Counter('http_requests_total', 'Total HTTP Requests', ['service', 'endpoint', 'method', 'status'])
@@ -92,6 +92,20 @@ def health_check():
     return jsonify({"status": "healthy" if ok else "degraded"}), 200
 
 
+@app.route("/version")
+def version():
+    """
+    Get the service version and deployment metadata.
+
+    Returns:
+        JSON response containing the service version number and artifact path.
+    """
+    return jsonify({
+        "version": SERVICE_VERSION,
+        "artifact_path": os.environ.get("ARTIFACT_PATH"),
+    }), 200
+
+
 if __name__ == "__main__":
     if 'ARTIFACT_PATH' not in os.environ:
         raise ValueError("ARTIFACT_PATH environment variable not set")
@@ -107,6 +121,9 @@ if __name__ == "__main__":
 
 
     args = parser.parse_args()
-    load_artifacts_from_path(os.environ['ARTIFACT_PATH'])
+    try:
+        load_artifacts_from_path(os.environ['ARTIFACT_PATH'])
+    except Exception as e:
+        raise RuntimeError(f"Failed to load artifacts from path '{os.environ['ARTIFACT_PATH']}': {e}") from e
 
     app.run(host="0.0.0.0", port=args.port)

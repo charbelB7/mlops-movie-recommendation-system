@@ -29,7 +29,7 @@ import pandas as pd
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
 from scipy import sparse
-from cloud_storage import upload_to_model
+# from cloud_storage import upload_to_model
 
 RATING_COL = "rating"
 MINUTES_COL = "minutes_watched"
@@ -398,7 +398,7 @@ def main():
     args = ap.parse_args()
 
     here = os.path.dirname(os.path.abspath(__file__))
-    data_dir = os.path.join(here, "data")
+    data_dir = os.path.join(here, ".data")
 
     # Determine clean_data path: prefer parquet if available
     if args.clean is None:
