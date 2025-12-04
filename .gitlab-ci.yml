@@ -111,7 +111,10 @@ train_model:
 
     # Run model training
     - echo "Running model training..."
-    - docker run --rm -v ./model/.artifacts:/model/.artifacts model-trainer:latest
+    - |
+      ARTIFACTS_DIR="${CI_PROJECT_DIR}/model/.artifacts"
+      mkdir -p "${ARTIFACTS_DIR}"
+      docker run --rm -v "${ARTIFACTS_DIR}:/model/.artifacts" model-trainer:latest
 
     # Cleanup
     - echo "Cleaning up Docker images..."
