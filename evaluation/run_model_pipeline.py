@@ -23,12 +23,13 @@ from train_models import (
     DEFAULT_ML_LR,
     DEFAULT_OUTPUT_DIR,
     DEFAULT_ML_NEGATIVES,
-    artifact_path,
+    generate_artifact_path,
     train_all,
 )
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-MODEL_DIR = ROOT_DIR / "milestone2" / "model"
+# Corrected paths for team-7 structure
+ROOT_DIR = Path(__file__).resolve().parent.parent
+MODEL_DIR = ROOT_DIR / "model"
 if str(MODEL_DIR) not in sys.path:
     sys.path.insert(0, str(MODEL_DIR))
 
@@ -62,6 +63,14 @@ def ensure_dataset(path: Path) -> Path:
     alt = path.with_suffix(".csv")
     if alt.exists():
         return alt
+    # Fallback to checking if it exists in model/data directly if Test/ is missing
+    if "Test" in str(path):
+        fallback = path.parent.parent / path.name
+        if fallback.exists():
+            return fallback
+        fallback_csv = fallback.with_suffix(".csv")
+        if fallback_csv.exists():
+            return fallback_csv
     raise FileNotFoundError(f"Dataset not found: {path}")
 
 
@@ -317,7 +326,7 @@ def recommend_m2_cf(uid: int, topn: int, artifacts: Dict[str, Any]) -> List[str]
     return out[:topn]
 
 
-class MLRecommender:
+class DualModelRecommender:
     def __init__(
         self,
         artifacts: Dict[str, Any],
@@ -330,12 +339,19 @@ class MLRecommender:
         self.batch_size = batch_size
         self.attribute_boost = ATTRIBUTE_BOOST_ML
 
-        config = artifacts["model_config"]
-        self.model = HybridRecModel(**config)
-        state_dict = artifacts["model_state_dict"]
-        self.model.load_state_dict(state_dict)
-        self.model.to(self.device)
-        self.model.eval()
+        # Initialize Warm Model
+        warm_config = artifacts["warm_model"]["config"]
+        self.warm_model = HybridRecModel(**warm_config)
+        self.warm_model.load_state_dict(artifacts["warm_model"]["state_dict"])
+        self.warm_model.to(self.device)
+        self.warm_model.eval()
+
+        # Initialize Cold Model
+        cold_config = artifacts["cold_model"]["config"]
+        self.cold_model = HybridRecModel(**cold_config)
+        self.cold_model.load_state_dict(artifacts["cold_model"]["state_dict"])
+        self.cold_model.to(self.device)
+        self.cold_model.eval()
 
         indices = artifacts["indices"]
         self.user_index = {int(k): int(v) for k, v in indices["user"].items()}
@@ -393,6 +409,17 @@ class MLRecommender:
             self.index_item[idx] for idx in seen_indices if idx in self.index_item
         }
 
+        # Router Logic
+        is_cold = len(hist) < LOW_HISTORY_THRESHOLD
+        model = self.cold_model if is_cold else self.warm_model
+        
+        # For cold model, we must force user_idx to 0 (unknown)
+        # For warm model, we use the actual user_idx if available
+        if is_cold:
+            user_idx = self.unknown_user
+        else:
+            user_idx = self.user_index.get(uid, self.unknown_user)
+
         attribute_candidates = attribute_personalized_candidates(
             uid,
             self.attribute_popularity,
@@ -401,7 +428,6 @@ class MLRecommender:
             max(topn * 4, 40),
         )
 
-        user_idx = self.user_index.get(uid, self.unknown_user)
         age_idx, gender_idx, occupation_idx = self._attr_indices(uid)
 
         if len(seen_indices) >= self.num_items:
@@ -444,7 +470,7 @@ class MLRecommender:
                 )
                 feat_tensor = self.item_features[batch_items]
 
-                preds = self.model(
+                preds = model(
                     user_tensor,
                     batch_items,
                     age_tensor,
@@ -497,9 +523,27 @@ class MLRecommender:
         return recommendations[:topn]
 
 
+def generate_all_recommendations(
+    models: List[Tuple[str, Callable[[int, int], List[str]]]],
+    users: Set[int],
+    k: int,
+    verbose: bool = True,
+) -> Dict[str, Dict[int, List[str]]]:
+    all_recs = defaultdict(dict)
+    total_users = len(users)
+    for model_name, recommend_fn in models:
+        if verbose:
+            print(f"  Pre-computing recommendations for {model_name}...")
+        for idx, uid in enumerate(users, start=1):
+            all_recs[model_name][uid] = recommend_fn(uid, k)
+            if verbose and idx % 1000 == 0:
+                print(f"    Progress: {idx}/{total_users} users")
+    return all_recs
+
+
 def evaluate_model(
     model_name: str,
-    recommend_fn: Callable[[int, int], List[str]],
+    recommendations: Dict[int, List[str]],
     interactions: Dict[int, Set[str]],
     k_values: Sequence[int],
     verbose: bool = True,
@@ -510,13 +554,11 @@ def evaluate_model(
         print(f"  Evaluating {model_name} on {len(interactions)} users")
 
     for idx, (uid, relevant) in enumerate(interactions.items(), start=1):
-        recs = recommend_fn(uid, MAX_K)
+        recs = recommendations.get(uid, [])
         for k in k_values:
             metrics_by_k[k]["precision"].append(precision_at_k(recs, relevant, k))
             metrics_by_k[k]["recall"].append(recall_at_k(recs, relevant, k))
             metrics_by_k[k]["ndcg"].append(ndcg_at_k(recs, relevant, k))
-        if verbose and idx % 100 == 0:
-            print(f"    Progress: {idx}/{len(interactions)} users")
 
     aggregated = {
         "metrics": {
@@ -544,7 +586,7 @@ def evaluate_model(
 
 
 def evaluate_segments(
-    models: List[Tuple[str, Callable[[int, int], List[str]]]],
+    precomputed_recs: Dict[str, Dict[int, List[str]]],
     segments: Dict[str, Dict[int, Set[str]]],
     k_values: Sequence[int],
     verbose: bool = True,
@@ -569,9 +611,9 @@ def evaluate_segments(
             segment_results[segment_name] = summary
             continue
 
-        for model_name, recommend_fn in models:
+        for model_name, recs in precomputed_recs.items():
             summary["models"][model_name] = evaluate_model(
-                model_name, recommend_fn, interactions, k_values, verbose=verbose
+                model_name, recs, interactions, k_values, verbose=verbose
             )
         segment_results[segment_name] = summary
     return segment_results
@@ -601,10 +643,19 @@ def compute_improvements(
     return improvements
 
 
+def find_recent_artifacts(name_prefix: str, count: int, output_dir: Path) -> List[Path]:
+    """Find the most recent artifacts matching the prefix."""
+    files = list(output_dir.glob(f"{name_prefix}_*.pkl.gz"))
+    # Sort by modification time (or filename if timestamp is in name)
+    # Since we use ISO-like timestamp in filename, sorting by name works
+    files.sort(key=lambda p: p.name, reverse=True)
+    return files[:count]
+
+
 def run_pipeline(
     *,
-    force_train: bool = False,
     skip_train: bool = False,
+    only_train: bool = False,
     evaluate_segments_flag: bool = True,
     output_dir: Path | None = None,
     verbose: bool = True,
@@ -615,39 +666,48 @@ def run_pipeline(
 ) -> Dict[str, Any]:
     out_dir = output_dir or DEFAULT_OUTPUT_DIR
 
-    if skip_train:
-        artifact_paths = {
-            key: artifact_path(key, out_dir)
-            for key in ("milestone1_cf", "milestone2_cf", "milestone2_ml")
-        }
-        missing = [str(p) for p in artifact_paths.values() if not p.exists()]
-        if missing:
-            raise FileNotFoundError(
-                "Requested to skip training but missing artifact(s): "
-                + ", ".join(missing)
-            )
-    else:
-        artifact_paths = train_all(
-            force=force_train,
+    if not skip_train:
+        train_all(
             output_dir=out_dir,
+            skip_m1=True, # Assuming we don't need to retrain M1 every time
+            skip_m2_cf=True, # Assuming we don't need to retrain M2 CF every time
+            skip_m2_dual=False,
             ml_epochs=ml_epochs,
             ml_batch_size=ml_batch_size,
             ml_lr=ml_lr,
             ml_negatives=ml_negatives,
         )
+        
+    if only_train:
+        if verbose:
+            print("Training complete. Exiting as --only-train was specified.")
+        return {}
 
     if verbose:
         print("\nLoading artifacts...")
-    m1_artifacts = load_artifact(artifact_paths["milestone1_cf"])
-    m2_cf_artifacts = load_artifact(artifact_paths["milestone2_cf"])
-    m2_ml_artifacts = load_artifact(artifact_paths["milestone2_ml"])
+    
+    # Find latest M1 and M2_CF (assuming they exist or were trained previously)
+    m1_files = find_recent_artifacts("milestone1_cf", 1, out_dir)
+    m2_cf_files = find_recent_artifacts("milestone2_cf", 1, out_dir)
+    
+    m1_artifacts = load_artifact(m1_files[0]) if m1_files else {}
+    m2_cf_artifacts = load_artifact(m2_cf_files[0]) if m2_cf_files else {}
+
+    # Find last 3 Dual Model artifacts
+    dual_files = find_recent_artifacts("milestone2_dual", 3, out_dir)
+    
+    if not dual_files:
+        print("No Dual Model artifacts found. Please run training.")
+        return {}
 
     test_interactions = load_test_interactions(min_positive=1)
 
     segments: Dict[str, Dict[int, Set[str]]]
     if evaluate_segments_flag:
+        # Use the first dual artifact to determine warm/cold split for evaluation consistency
+        ref_artifacts = load_artifact(dual_files[0])
         warm_user_ids = set(
-            int(uid) for uid in m2_cf_artifacts.get("user_histories", {}).keys()
+            int(uid) for uid in ref_artifacts.get("user_histories", {}).keys()
         )
         cold_interactions = {
             uid: items
@@ -664,30 +724,87 @@ def run_pipeline(
             "warm_users": warm_interactions,
             "mixed_users": test_interactions,
         }
+
+        # Fairness / Demographic Segments
+        user_attrs = ref_artifacts.get("user_attributes", {})
+        
+        # 1. Gender Segments
+        gender_segments = defaultdict(dict)
+        for uid, items in test_interactions.items():
+            attrs = user_attrs.get(uid, {})
+            gender = attrs.get("gender", "unknown")
+            gender_segments[f"gender_{gender}"][uid] = items
+        segments.update(gender_segments)
+
+        # 2. Age Segments
+        age_segments = defaultdict(dict)
+        for uid, items in test_interactions.items():
+            attrs = user_attrs.get(uid, {})
+            age = attrs.get("age_bucket", "unknown")
+            age_segments[f"age_{age}"][uid] = items
+        segments.update(age_segments)
+
+        # 3. Occupation Segments (Top 5 most common to avoid clutter)
+        occupation_counts = defaultdict(int)
+        for uid in test_interactions:
+            attrs = user_attrs.get(uid, {})
+            occupation_counts[attrs.get("occupation", "unknown")] += 1
+        
+        top_occupations = sorted(occupation_counts.items(), key=lambda x: x[1], reverse=True)[:5]
+        top_occ_keys = {k for k, _ in top_occupations}
+
+        occupation_segments = defaultdict(dict)
+        for uid, items in test_interactions.items():
+            attrs = user_attrs.get(uid, {})
+            occ = attrs.get("occupation", "unknown")
+            if occ in top_occ_keys:
+                occupation_segments[f"occupation_{occ}"][uid] = items
+        segments.update(occupation_segments)
+
     else:
         segments = {"all_users": test_interactions}
 
-    ml_recommender = MLRecommender(m2_ml_artifacts)
-    models = [
-        ("milestone1_cf", lambda uid, topn: recommend_m1(uid, topn, m1_artifacts)),
-        (
-            "milestone2_cf",
-            lambda uid, topn: recommend_m2_cf(uid, topn, m2_cf_artifacts),
-        ),
-        ("milestone2_ml", ml_recommender.recommend),
-    ]
+    models = []
+    if m1_artifacts:
+        models.append(("milestone1_cf", lambda uid, topn: recommend_m1(uid, topn, m1_artifacts)))
+    if m2_cf_artifacts:
+        models.append(("milestone2_cf", lambda uid, topn: recommend_m2_cf(uid, topn, m2_cf_artifacts)))
 
-    segment_results = evaluate_segments(models, segments, K_VALUES, verbose=verbose)
-    improvements_vs_cf = compute_improvements(
-        segment_results, "milestone2_cf", "milestone2_ml"
+    # Add last 3 dual models
+    # Add last 3 dual models
+    for i, path in enumerate(dual_files):
+        artifacts = load_artifact(path)
+        recommender = DualModelRecommender(artifacts)
+        name = f"dual_model_v{i+1}" # v1 is latest
+        models.append((name, recommender.recommend))
+
+    if verbose:
+        print("\nPre-computing recommendations for all users...")
+    
+    all_test_users = set(test_interactions.keys())
+    precomputed_recs = generate_all_recommendations(
+        models, all_test_users, MAX_K, verbose=verbose
     )
+
+    segment_results = evaluate_segments(precomputed_recs, segments, K_VALUES, verbose=verbose)
+    
+    # Compute improvements of latest dual model vs CF
+    improvements_vs_cf = {}
+    if m2_cf_artifacts and dual_files:
+        improvements_vs_cf = compute_improvements(
+            segment_results, "milestone2_cf", "dual_model_v1"
+        )
 
     results_payload = {
         "timestamp": datetime.now().isoformat(),
         "k_values": K_VALUES,
         "segments": segment_results,
         "improvements_vs_cf": improvements_vs_cf,
-        "artifacts": {k: str(v) for k, v in artifact_paths.items()},
+        "artifacts": {
+            "m1": str(m1_files[0]) if m1_files else None,
+            "m2_cf": str(m2_cf_files[0]) if m2_cf_files else None,
+            "dual_models": [str(p) for p in dual_files]
+        },
     }
 
     results_path = out_dir / RESULTS_FILENAME
@@ -717,14 +834,14 @@ def parse_args() -> argparse.Namespace:
         description="Train milestone models and evaluate their recommendation quality"
     )
     parser.add_argument(
-        "--force-train",
+        "--only-train",
         action="store_true",
-        help="Retrain models even if artifacts exist",
+        help="Run training only and exit without evaluation.",
     )
     parser.add_argument(
         "--skip-train",
         action="store_true",
-        help="Do not trigger training; requires existing artifacts",
+        help="Skip training and only run evaluation.",
     )
     parser.add_argument(
         "--no-segments",
@@ -772,8 +889,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     run_pipeline(
-        force_train=args.force_train,
         skip_train=args.skip_train,
+        only_train=args.only_train,
         evaluate_segments_flag=not args.no_segments,
         output_dir=args.output_dir,
         verbose=not args.quiet,
