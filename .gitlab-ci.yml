@@ -55,10 +55,11 @@ download_data:
   interruptible: true
 
   script:
-    - echo "Downloading training data from cloud..."
+    - |
+      echo "Downloading training data from cloud..."
 
-    # TODO: Implement cloud data download
-    - echo "PLACEHOLDER: Cloud data download not yet implemented"
+      # TODO: Implement cloud data download
+      echo "PLACEHOLDER: Cloud data download not yet implemented"
   
   allow_failure: false
 
@@ -78,10 +79,11 @@ download_artifacts:
   needs: []
 
   script:
-    - echo "Downloading model artifacts from cloud..."
+    - |
+      echo "Downloading model artifacts from cloud..."
 
-    # TODO: Implement cloud artifact download
-    - echo "PLACEHOLDER: Cloud artifact download not yet implemented"
+      # TODO: Implement cloud artifact download
+      echo "PLACEHOLDER: Cloud artifact download not yet implemented"
   
   allow_failure: false
 
@@ -135,10 +137,11 @@ upload_artifacts:
   needs: ["train_model"]
 
   script:
-    - echo "Uploading model artifacts to cloud..."
+    - |
+      echo "Uploading model artifacts to cloud..."
 
-    # TODO: Implement cloud artifact upload
-    - echo "PLACEHOLDER: Cloud artifact upload not yet implemented"
+      # TODO: Implement cloud artifact upload
+      echo "PLACEHOLDER: Cloud artifact upload not yet implemented"
   
   allow_failure: false
 
