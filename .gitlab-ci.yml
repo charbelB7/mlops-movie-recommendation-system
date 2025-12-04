@@ -48,6 +48,7 @@ download_data:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
     # For testing
     - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
@@ -68,6 +69,7 @@ download_artifacts:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
     # For testing
     - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
@@ -90,6 +92,7 @@ train_model:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
     # For testing
     - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
@@ -123,6 +126,7 @@ upload_artifacts:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
     # For testing
     - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
@@ -144,6 +148,7 @@ deploy_service:
   
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
+
     # For testing
     - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
@@ -180,6 +185,7 @@ deploy_rollout:
 
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
     # For testing, currently commented out to test the other path
     # - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
 
