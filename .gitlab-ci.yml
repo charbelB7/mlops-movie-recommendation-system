@@ -202,9 +202,11 @@ deploy_rollout:
     # Navigate to the deployment directory
     - |
       cd ~
+      echo "Updating repository..."
+      cd team-7
+      git fetch --all
       
       # Temporary, for testing purposes
-      git fetch --all
       git reset --hard origin/sfeng/maintenance-ci
       
       # Navigate to team-7 directory
