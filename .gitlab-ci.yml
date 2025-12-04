@@ -111,7 +111,7 @@ train_model:
 
     # Run model training
     - echo "Running model training..."
-    - docker run --rm -v model/.artifacts:/model/.artifacts model-trainer:latest
+    - docker run --rm -v ./model/.artifacts:/model/.artifacts model-trainer:latest
 
     # Cleanup
     - echo "Cleaning up Docker images..."
