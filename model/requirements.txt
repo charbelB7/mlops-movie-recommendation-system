@@ -16,4 +16,4 @@ google-auth-oauthlib==1.2.2
 google-auth==2.41.1
 matplotlib==3.10.7
 seaborn==0.13.2
-torch==2.9.0
+light-the-torch==0.8.0
