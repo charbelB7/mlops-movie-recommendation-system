@@ -41,10 +41,10 @@ class KafkaMonitor:
         
         # Regex patterns for Kafka stream
         self.movie_pattern = re.compile(
-            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /data/m/(.+)/(\d+)\.mpg"
+            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /data/m/(.+?)/(\d+)\.mpg"
         )
         self.rating_pattern = re.compile(
-            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /rate/(.+)=(\d+)"
+            r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?),(\d+),GET /rate/(.+?)=(\d+)"
         )
         self.recommendation_pattern = re.compile(
             r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?\.\d+),(\d+),recommendation request (.+), status (\d+), result: (.+), (\d+)(\s*\w*)?"

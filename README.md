@@ -37,6 +37,7 @@ To stop the service, use `./stop.sh`.
 ### Without Docker
 
 ```
+cd service
 pip install -r requirements.txt
 ltt install torch
 python app.py
@@ -53,18 +54,20 @@ python app.py
 - **Inference:** For a user, we score candidates by summing neighbor-similarity × user’s interaction score over the user’s seen items; exclude already watched items; pad with popularity.
 
 ### Important Files
-- `model/` — code for training the recommendation model
-  - `model/train_item_cf.py` — script to train the collaborative filtering version of the model (AKA as milestone 3 CF).
-  - `model/train_item_cf_ml.py` — script to train the ML version of the model (AKA as milestone 3 ML).
+- `model` — code for training the recommendation model
+  - `model/train_item_cf.py` — script to train the collaborative filtering version of the model (AKA as Milestone 2 CF).
+  - `model/train_item_cf_ml.py` — script to train the ML version of the model (AKA as Milestone 2 ML).
+  - `model/train_dual_model.py` — script to train the Dual Model (Cold/Warm).
   - `model/data` — Merged dataset, both training and testing
-- `service/` — code for the recommendation service
+- `service` — code for the recommendation service
   - `service/app.py` — main Flask app with endpoint definitions
-  - `service/.artifacts` — model artifacts. These files are automatically created by training, and are not meant to be manually edited.
-- `tests/` — data quality, unit and integration tests for the service
-- `evaluation/` — offline training and comparison pipeline for Milestone 1/2 models. See the README in that directory for usage details.
-- `monitoring/` — Kafka stream monitoring service. Is run alongside the recommendation service to collect and visualize metrics.
-- `grafana/` — Grafana dashboard configuration for monitoring the service.
-- `prometheus/` — Prometheus configuration for monitoring the service.
+  - `service/recommendation.py` — core recommendation logic (DualModelRecommender).
+  - `service/artifacts` — model artifacts. These files are automatically created by training, and are not meant to be manually edited.
+- `tests` — data quality, unit and integration tests for the service
+- `evaluation` — offline training and comparison pipeline for Milestone 1/2 models. See the README in that directory for usage details.
+- `monitoring` — Kafka stream monitoring service. Is run alongside the recommendation service to collect and visualize metrics.
+- `grafana` — Grafana dashboard configuration for monitoring the service.
+- `prometheus` — Prometheus configuration for monitoring the service.
 - `docker-compose.yml` — builds and runs the service.
 
 
@@ -75,7 +78,7 @@ You can find pytest-based unit tests for the service in `tests/`. There are two 
 - `integration`: integration tests (slower, tests actual service)
   - `tests/test_integration.py`
 
-To execute test commands below, first `cd` to the `` directory, then make sure to install dependencies:
+To execute test commands below, make sure to install dependencies:
 ```
 pip install -r tests/requirements.txt
 pip install -r service/requirements.txt
@@ -106,15 +109,29 @@ The tests achieve 100% coverage on the service code, except for `app.py`. The la
 
 ## Offline Evaluation
 
-The evaluation suite trains and benchmarks the two recommenders we ship:
+The evaluation suite trains and benchmarks the models we ship. It now supports **evaluating the last 3 generated model versions** to track performance over time.
 
-- **Milestone 1 CF** – legacy collaborative filtering baseline. (no longer deployed for milestone 2)
+- **Milestone 1 CF** – legacy collaborative filtering baseline. (no longer deployed)
 - **Milestone 2 CF** – hybrid collaborative filtering with demographic boosts.
-- **Milestone 2 ML** – neural recommender that learns demographic weights.
+- **Milestone 2 Dual Model** – **(New)** A dual-model architecture specializing in:
+    - **Cold Users**: Users with < 3 interactions. Uses a model trained with masked user IDs to rely on item/demographic features.
+    - **Warm Users**: Users with >= 3 interactions. Uses a standard hybrid model.
+    - **Router**: Automatically routes requests to the appropriate model based on user history length.
 
-Every run computes precision, recall, and NDCG at K ∈ {5, 10, 20} for the
-overall test set as well as cold, warm, and mixed user cohorts. Results are
-written to JSON so they can be reused in reports or plotted later.
+**Artifact Versioning**: Artifacts now use ISO 8601 timestamps (e.g., `YYYY-MM-DDTHH-MM-SS`) for better tracking.
+
+### Fairness Evaluation
+We now evaluate model fairness by segmenting users based on demographics:
+- **Gender**: Male, Female
+- **Age**: 10s, 20s, 30s, 40s, 50s, 60s, 70+
+- **Occupation**: Top 5 most common occupations
+
+Every run computes precision, recall, and NDCG at K ∈ {5, 10, 20} for:
+1.  **Overall Test Set**
+2.  **User History Segments** (Cold vs. Warm vs. Mixed)
+3.  **Demographic Segments** (Fairness Check)
+
+Results are written to `evaluation/results/comparison_segmented.json`.
 
 ### Quick Start
 
@@ -164,7 +181,6 @@ along with Milestone 2 ML deltas vs the hybrid CF model.
 
 Common flags for `compare_models.py`:
 
-- `--force-train` – retrain models even if artifacts already exist.
 - `--skip-train` – reuse existing artifacts and only run evaluation.
 - `--ml-epochs`, `--ml-batch-size`, `--ml-lr` – override neural recommender
     hyperparameters when training the Milestone 2 ML model.

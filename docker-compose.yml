@@ -28,6 +28,20 @@ services:
       - service_a
       - service_b
 
+  data_pipeline:
+    container_name: data_pipeline
+    build: ./data_services
+    volumes:
+      - ./model/data:/model/data
+    environment:
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - AWS_REGION=${AWS_REGION}
+      - AWS_S3_BUCKET_NAME=${AWS_S3_BUCKET_NAME}
+      - PYTHONUNBUFFERED=1
+    networks:
+      - canary_net
+
   nginx:
     image: nginx:latest
     container_name: movie_recommendation_proxy

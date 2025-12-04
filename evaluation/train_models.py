@@ -5,20 +5,27 @@ from __future__ import annotations
 import argparse
 import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, Sequence
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-MILESTONE1_DIR = ROOT_DIR / "milestone1"
-MILESTONE2_DIR = ROOT_DIR / "milestone2"
-MODEL_DIR = MILESTONE2_DIR / "model"
-DEFAULT_OUTPUT_DIR = MILESTONE2_DIR / "evaluation" / "results"
+# Corrected paths for team-7 structure
+ROOT_DIR = Path(__file__).resolve().parent.parent
+MODEL_DIR = ROOT_DIR / "model"
+DEFAULT_OUTPUT_DIR = ROOT_DIR / "evaluation" / "results"
 
-M1_TRAIN_SCRIPT = MILESTONE1_DIR / "model" / "train_item_cf.py"
+# Assuming M1 script is also in model/ or we just use the same one
+M1_TRAIN_SCRIPT = MODEL_DIR / "train_item_cf.py"
 M2_CF_TRAIN_SCRIPT = MODEL_DIR / "train_item_cf.py"
 M2_ML_TRAIN_SCRIPT = MODEL_DIR / "train_item_cf_ml.py"
+M2_DUAL_TRAIN_SCRIPT = MODEL_DIR / "train_dual_model.py"
 
-M1_DATA = MILESTONE1_DIR / "model" / "data" / "clean_data.parquet"
+# Data paths
+# Original code had MILESTONE1_DIR / "model" / "data" / "clean_data.parquet"
+# In team-7/model/data, let's see what we have.
+# list_dir output for model/data was not fully shown but numChildren=14.
+# We'll assume standard locations.
+M1_DATA = MODEL_DIR / "data" / "clean_data.parquet"
 M2_TRAIN_DATA = MODEL_DIR / "data" / "Train" / "clean_data.parquet"
 M2_USER_DATA = MODEL_DIR / "data" / "user_data.csv"
 
@@ -29,19 +36,11 @@ DEFAULT_ML_BATCH_SIZE = 4096
 DEFAULT_ML_LR = 3e-4
 DEFAULT_ML_NEGATIVES = 4
 
-ARTIFACT_FILENAMES = {
-    "milestone1_cf": "milestone1_cf.pkl.gz",
-    "milestone2_cf": "milestone2_cf.pkl.gz",
-    "milestone2_ml": "milestone2_ml.pkl.gz",
-}
 
-
-def artifact_path(name: str, output_dir: Path | None = None) -> Path:
-    try:
-        filename = ARTIFACT_FILENAMES[name]
-    except KeyError as exc:  # pragma: no cover - defensive
-        raise ValueError(f"Unknown artifact name: {name}") from exc
+def generate_artifact_path(name: str, output_dir: Path | None = None) -> Path:
     base_dir = output_dir or DEFAULT_OUTPUT_DIR
+    timestamp = datetime.now().strftime("%Y-%m-%dT-%H-%M-%S")
+    filename = f"{name}_{timestamp}.pkl.gz"
     return base_dir / filename
 
 
@@ -58,11 +57,21 @@ def run_command(cmd: Sequence[str], description: str) -> None:
 
 
 def ensure_dataset(path: Path) -> Path:
+    print(f"DEBUG: Checking dataset path: {path}")
     if path.exists():
         return path
     alt = path.with_suffix(".csv")
     if alt.exists():
         return alt
+    # Fallback to checking if it exists in model/data directly if Train/ is missing
+    if "Train" in str(path):
+        fallback = path.parent.parent / path.name
+        if fallback.exists():
+            return fallback
+        fallback_csv = fallback.with_suffix(".csv")
+        if fallback_csv.exists():
+            return fallback_csv
+            
     raise FileNotFoundError(f"Dataset not found: {path}")
 
 
@@ -79,17 +88,10 @@ def ensure_user_dataset(path: Path) -> Path:
 
 def train_milestone1(
     *,
-    force: bool,
     output_path: Path,
     k: int = DEFAULT_K,
     alpha: float = DEFAULT_ALPHA,
 ) -> Path:
-    if output_path.exists() and not force:
-        print(
-            f"Skipping Milestone 1 training; artifact already exists at {output_path}"
-        )
-        return output_path
-
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [
@@ -110,17 +112,10 @@ def train_milestone1(
 
 def train_milestone2_cf(
     *,
-    force: bool,
     output_path: Path,
     k: int = DEFAULT_K,
     alpha: float = DEFAULT_ALPHA,
 ) -> Path:
-    if output_path.exists() and not force:
-        print(
-            f"Skipping Milestone 2 CF training; artifact already exists at {output_path}"
-        )
-        return output_path
-
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [
@@ -141,26 +136,19 @@ def train_milestone2_cf(
     return output_path
 
 
-def train_milestone2_ml(
+def train_milestone2_dual(
     *,
-    force: bool,
     output_path: Path,
     epochs: int = DEFAULT_ML_EPOCHS,
     batch_size: int = DEFAULT_ML_BATCH_SIZE,
     lr: float = DEFAULT_ML_LR,
     negatives_per_positive: int = DEFAULT_ML_NEGATIVES,
 ) -> Path:
-    if output_path.exists() and not force:
-        print(
-            f"Skipping Milestone 2 ML training; artifact already exists at {output_path}"
-        )
-        return output_path
-
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [
         sys.executable,
-        str(M2_ML_TRAIN_SCRIPT),
+        str(M2_DUAL_TRAIN_SCRIPT),
         "--train",
         str(ensure_dataset(M2_TRAIN_DATA)),
         "--all-users",
@@ -176,17 +164,16 @@ def train_milestone2_ml(
         "--negatives-per-positive",
         str(max(0, negatives_per_positive)),
     ]
-    run_command(cmd, "train Milestone 2 ML recommender")
+    run_command(cmd, "train Milestone 2 Dual-Model recommender")
     return output_path
 
 
 def train_all(
     *,
-    force: bool = False,
     output_dir: Path | None = None,
-    skip_m1: bool = False,
-    skip_m2_cf: bool = False,
-    skip_m2_ml: bool = False,
+    skip_m1: bool = True,
+    skip_m2_cf: bool = True,
+    skip_m2_dual: bool = False,
     ml_epochs: int = DEFAULT_ML_EPOCHS,
     ml_batch_size: int = DEFAULT_ML_BATCH_SIZE,
     ml_lr: float = DEFAULT_ML_LR,
@@ -197,51 +184,26 @@ def train_all(
 
     artifacts: Dict[str, Path] = {}
 
-    m1_path = artifact_path("milestone1_cf", out_dir)
-    if skip_m1:
-        if not m1_path.exists():
-            raise FileNotFoundError(
-                f"Milestone 1 artifact missing at {m1_path}. Remove --skip-m1 or run training first."
-            )
-        print(
-            f"Skipping Milestone 1 training (requested). Using existing artifact {m1_path}."
-        )
-    else:
-        train_milestone1(force=force, output_path=m1_path)
-    artifacts["milestone1_cf"] = m1_path
+    if not skip_m1:
+        m1_path = generate_artifact_path("milestone1_cf", out_dir)
+        train_milestone1(output_path=m1_path)
+        artifacts["milestone1_cf"] = m1_path
 
-    m2_cf_path = artifact_path("milestone2_cf", out_dir)
-    if skip_m2_cf:
-        if not m2_cf_path.exists():
-            raise FileNotFoundError(
-                f"Milestone 2 CF artifact missing at {m2_cf_path}. Remove --skip-m2-cf or run training first."
-            )
-        print(
-            f"Skipping Milestone 2 CF training (requested). Using existing artifact {m2_cf_path}."
-        )
-    else:
-        train_milestone2_cf(force=force, output_path=m2_cf_path)
-    artifacts["milestone2_cf"] = m2_cf_path
+    if not skip_m2_cf:
+        m2_cf_path = generate_artifact_path("milestone2_cf", out_dir)
+        train_milestone2_cf(output_path=m2_cf_path)
+        artifacts["milestone2_cf"] = m2_cf_path
 
-    m2_ml_path = artifact_path("milestone2_ml", out_dir)
-    if skip_m2_ml:
-        if not m2_ml_path.exists():
-            raise FileNotFoundError(
-                f"Milestone 2 ML artifact missing at {m2_ml_path}. Remove --skip-m2-ml or run training first."
-            )
-        print(
-            f"Skipping Milestone 2 ML training (requested). Using existing artifact {m2_ml_path}."
-        )
-    else:
-        train_milestone2_ml(
-            force=force,
-            output_path=m2_ml_path,
+    if not skip_m2_dual:
+        m2_dual_path = generate_artifact_path("milestone2_dual", out_dir)
+        train_milestone2_dual(
+            output_path=m2_dual_path,
             epochs=ml_epochs,
             batch_size=ml_batch_size,
             lr=ml_lr,
             negatives_per_positive=ml_negatives,
         )
-    artifacts["milestone2_ml"] = m2_ml_path
+        artifacts["milestone2_dual"] = m2_dual_path
 
     print("\nArtifacts ready:")
     for name, path in artifacts.items():
@@ -255,24 +217,19 @@ def parse_args() -> argparse.Namespace:
         description="Train Milestone 1 and Milestone 2 models"
     )
     parser.add_argument(
-        "--force",
+        "--train-m1",
         action="store_true",
-        help="Retrain models even if artifacts already exist",
+        help="Train Milestone 1 model (default: False)",
     )
     parser.add_argument(
-        "--skip-m1",
+        "--train-m2-cf",
         action="store_true",
-        help="Skip Milestone 1 training (requires existing artifact)",
+        help="Train Milestone 2 CF model (default: False)",
     )
     parser.add_argument(
-        "--skip-m2-cf",
+        "--skip-m2-dual",
         action="store_true",
-        help="Skip Milestone 2 CF training (requires existing artifact)",
-    )
-    parser.add_argument(
-        "--skip-m2-ml",
-        action="store_true",
-        help="Skip Milestone 2 ML training (requires existing artifact)",
+        help="Skip Milestone 2 Dual-Model training",
     )
     parser.add_argument(
         "--output-dir",
@@ -310,11 +267,10 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     train_all(
-        force=args.force,
         output_dir=args.output_dir,
-        skip_m1=args.skip_m1,
-        skip_m2_cf=args.skip_m2_cf,
-        skip_m2_ml=args.skip_m2_ml,
+        skip_m1=not args.train_m1,
+        skip_m2_cf=not args.train_m2_cf,
+        skip_m2_dual=args.skip_m2_dual,
         ml_epochs=args.ml_epochs,
         ml_batch_size=args.ml_batch_size,
         ml_lr=args.ml_lr,

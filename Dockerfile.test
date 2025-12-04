@@ -5,8 +5,9 @@ ENV ARTIFACT_PATH=.artifacts/model_b.pkl.gz
 
 WORKDIR /app
 
-# Copy service and test files
+# Copy service, model, and test files
 COPY service/ ./service/
+COPY model/ ./model/
 COPY tests/ ./tests/
 COPY pytest.ini ./
 
