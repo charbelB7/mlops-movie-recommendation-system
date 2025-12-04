@@ -57,9 +57,22 @@ download_data:
   script:
     - |
       echo "Downloading training data from cloud..."
-
-      # TODO: Implement cloud data download
+      
+      DATA_DIR="${CI_PROJECT_DIR}/model/.data"
+      mkdir -p "${DATA_DIR}/Train"
+      
+      # TODO: Implement actual cloud data download
+      # For now, this is a placeholder that will fail if data doesn't exist
       echo "PLACEHOLDER: Cloud data download not yet implemented"
+      echo "Training data should be downloaded to: ${DATA_DIR}"
+      
+      # Check if data already exists (for testing purposes)
+      if [ -f "${DATA_DIR}/Train/clean_data.parquet" ]; then
+        echo "Training data already exists at ${DATA_DIR}/Train/clean_data.parquet"
+      else
+        echo "WARNING: Training data not found. The train_model job will fail."
+        echo "Please implement cloud data download or ensure data is available on the runner."
+      fi
   
   allow_failure: false
 
@@ -113,8 +126,20 @@ train_model:
     - echo "Running model training..."
     - |
       ARTIFACTS_DIR="${CI_PROJECT_DIR}/model/.artifacts"
+      DATA_DIR="${CI_PROJECT_DIR}/model/.data"
       mkdir -p "${ARTIFACTS_DIR}"
-      docker run --rm -v "${ARTIFACTS_DIR}:/model/.artifacts" model-trainer:latest
+      
+      # Check if training data exists
+      if [ ! -d "${DATA_DIR}" ] || [ ! -f "${DATA_DIR}/Train/clean_data.parquet" ]; then
+        echo "ERROR: Training data not found at ${DATA_DIR}"
+        echo "Please ensure the download_data job populates this directory"
+        exit 1
+      fi
+      
+      docker run --rm \
+        -v "${ARTIFACTS_DIR}:/model/.artifacts" \
+        -v "${DATA_DIR}:/model/.data:ro" \
+        model-trainer:latest
 
     # Cleanup
     - echo "Cleaning up Docker images..."
