@@ -49,41 +49,21 @@ download_data:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
-    # For testing
-    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
-
   interruptible: true
 
   script:
-    - |
-      echo "Downloading training data from cloud..."
+    - cd ~
+    - echo "Downloading training data from cloud..."
+      
+      # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
 
-      # TODO: Implement cloud data download
-      echo "PLACEHOLDER: Cloud data download not yet implemented"
-  
-  allow_failure: false
-
-# Download artifacts from cloud for service deployment
-download_artifacts:
-  stage: deploy
-  
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-    - if: '$CI_PIPELINE_SOURCE == "schedule"'
-
-    # For testing
-    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
-
-  interruptible: true
-
-  needs: ["upload_artifacts"]
-
-  script:
-    - |
-      echo "Downloading model artifacts from cloud..."
-
-      # TODO: Implement cloud artifact download
-      echo "PLACEHOLDER: Cloud artifact download not yet implemented"
+    
+    # TODO: Implement cloud data download
+    - echo "PLACEHOLDER Cloud data download not yet implemented"
   
   allow_failure: false
 
@@ -95,25 +75,29 @@ train_model:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
-    # For testing
-    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
-
   interruptible: true
 
   needs: ["download_data"]
 
   script:
+    - cd ~
     - echo "Training model..."
+      
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
     
-    # Build model training Docker image
+      # Build model training Docker image
     - echo "Building model training Docker image..."
     - docker build -f model/Dockerfile -t model-trainer:latest ./model
 
-    # Run model training
+      # Run model training
     - echo "Running model training..."
     - docker run --rm -v $(pwd)/model/.artifacts:/model/.artifacts model-trainer:latest
 
-    # Cleanup
+      # Cleanup
     - echo "Cleaning up Docker images..."
     - docker rmi model-trainer:latest || true
 
@@ -129,20 +113,50 @@ upload_artifacts:
     - if: '$CI_COMMIT_BRANCH == "main"'
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
-    # For testing
-    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
-
   interruptible: true
 
   needs: ["train_model"]
 
   script:
-    - |
-      echo "Uploading model artifacts to cloud..."
+    - cd ~
+    - echo "Uploading model artifacts to cloud..."
+      
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
 
-      # TODO: Implement cloud artifact upload
-      echo "PLACEHOLDER: Cloud artifact upload not yet implemented"
+    # TODO: Implement cloud artifact upload
+    - echo "PLACEHOLDER Cloud artifact upload not yet implemented"
   
+  allow_failure: false
+
+# Download artifacts from cloud for service deployment
+download_artifacts:
+  stage: deploy
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule"'
+
+  interruptible: true
+
+  needs: ["upload_artifacts"]
+
+  script:
+    - cd ~
+    - echo "Downloading model artifacts from cloud..."
+
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
+
+    # TODO: Implement cloud artifact download
+    - echo "PLACEHOLDER Cloud artifact download not yet implemented"
+
   allow_failure: false
 
 # Deploy service to production server
@@ -152,33 +166,29 @@ deploy_service:
   rules:
     - if: '$CI_COMMIT_BRANCH == "main"'
 
-    # For testing, currently commented out to test the other path
-    # - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
-
   interruptible: true
 
-  needs: ["download_artifacts", "upload_artifacts"]
+  needs: ["download_artifacts"]
   
   script:
     - echo "Deploying to production server..."
     
     # Deploy the application
-    - |
-      cd ~
+    - cd ~
       
       # Checkout main and pull latest changes
-      echo "Updating repository..."
-      cd team-7
-      git fetch --all
-      git reset --hard origin/main
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
       
-      # Run the deployment script
-      echo "Restarting the service..."
-      chmod +x run.sh stop.sh
-      sh stop.sh || true
-      sh run.sh
+    # Run the deployment script
+    - echo "Restarting the service..."
+    - chmod +x run.sh stop.sh
+    - sh stop.sh || true
+    - sh run.sh
 
-      echo "Deployment completed successfully."
+    - echo "Deployment completed successfully."
   
   allow_failure: false
 
@@ -189,30 +199,26 @@ deploy_rollout:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
-    # For testing
-    - if: '$CI_COMMIT_BRANCH == "sfeng/maintenance-ci"'
-
   interruptible: true
 
-  needs: ["download_artifacts", "upload_artifacts"]
+  needs: ["download_artifacts"]
 
   script:
     - echo "Scheduled rollout of new model version..."
 
     # Navigate to the deployment directory
-    - |
-      cd ~
-      echo "Rolling out new version of the model..."
-      cd team-7
-      git fetch --all
+    - cd ~
       
-      # Temporary, for testing purposes
-      git reset --hard origin/sfeng/maintenance-ci
+    # Checkout main and pull latest changes
+    - echo "Updating repository..."
+    - cd team-7
+    - git fetch --all
+    - git reset --hard origin/main
       
-      # Make restart script executable and run it
-      chmod +x rollout.sh
-      ./rollout.sh
+    # Make restart script executable and run it
+    - chmod +x rollout.sh
+    - sh rollout.sh
       
-      echo "Rollout completed successfully."
+    - echo "Rollout completed successfully."
 
   allow_failure: false
