@@ -24,13 +24,12 @@ M2_ML_TRAIN_SCRIPT = PARENT_DIR / "train_item_cf_ml.py"
 M2_DUAL_TRAIN_SCRIPT = PARENT_DIR / "train_dual_model.py"
 
 # Data paths
-# Original code had MILESTONE1_DIR / "model" / "data" / "clean_data.parquet"
-# In team-7/model/.data, let's see what we have.
-# list_dir output for model/data was not fully shown but numChildren=14.
-# We'll assume standard locations.
-M1_DATA = DEFAULT_DATA_DIR / "clean_data.parquet"
-M2_TRAIN_DATA = DEFAULT_DATA_DIR / "Train" / "clean_data.parquet"
-M2_TEST_DATA = DEFAULT_DATA_DIR / "Test" / "clean_data.parquet"
+TRAIN_DATA = DEFAULT_DATA_DIR / "train_data.parquet"
+TEST_DATA = DEFAULT_DATA_DIR / "test_data.parquet"
+
+M1_DATA = TRAIN_DATA
+M2_TRAIN_DATA = TRAIN_DATA
+M2_TEST_DATA = TEST_DATA
 M2_USER_DATA = DEFAULT_DATA_DIR / "user_data.csv"
 
 DEFAULT_K = 100
@@ -67,14 +66,6 @@ def ensure_dataset(path: Path) -> Path:
     alt = path.with_suffix(".csv")
     if alt.exists():
         return alt
-    # Fallback to checking if it exists in model/.data directly if Train/ is missing
-    if "Train" in str(path):
-        fallback = path.parent.parent / path.name
-        if fallback.exists():
-            return fallback
-        fallback_csv = fallback.with_suffix(".csv")
-        if fallback_csv.exists():
-            return fallback_csv
             
     raise FileNotFoundError(f"Dataset not found: {path}")
 
@@ -103,14 +94,6 @@ def prepare_data() -> None:
     
     # Define paths
     full_data_path = DEFAULT_DATA_DIR / "clean_data.parquet"
-    train_dir = DEFAULT_DATA_DIR / "Train"
-    test_dir = DEFAULT_DATA_DIR / "Test"
-    
-    # Ensure directories exist
-    DEFAULT_DATA_DIR.mkdir(parents=True, exist_ok=True)
-    train_dir.mkdir(parents=True, exist_ok=True)
-    test_dir.mkdir(parents=True, exist_ok=True)
-    
     # Download full dataset
     print(f"Fetching latest dataset from S3...")
     success = s3.download_file("data/clean_data.parquet", str(full_data_path))
@@ -131,14 +114,11 @@ def prepare_data() -> None:
     train_df, test_df = train_test_split(df, test_size=0.2, random_state=42)
     
     # Save split datasets
-    train_path = train_dir / "clean_data.parquet"
-    test_path = test_dir / "clean_data.parquet"
+    print(f"Saving Train set to {TRAIN_DATA} ({len(train_df)} records)...")
+    train_df.to_parquet(TRAIN_DATA, index=False)
     
-    print(f"Saving Train set to {train_path} ({len(train_df)} records)...")
-    train_df.to_parquet(train_path, index=False)
-    
-    print(f"Saving Test set to {test_path} ({len(test_df)} records)...")
-    test_df.to_parquet(test_path, index=False)
+    print(f"Saving Test set to {TEST_DATA} ({len(test_df)} records)...")
+    test_df.to_parquet(TEST_DATA, index=False)
     
     print("Data preparation complete.")
 

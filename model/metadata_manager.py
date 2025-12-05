@@ -25,15 +25,17 @@ def create_metadata(
     artifact_path = Path(artifact_path)
     if version is None:
         # Assume artifact name format: name_YYYY-MM-DD-T-HH-MM-SS.pkl.gz
-        # We can just use the stem as the version or parse it.
-        version = artifact_path.stem
+        # We want to remove all extensions (e.g. .pkl.gz)
+        name = artifact_path.name
+        while "." in name:
+            name = Path(name).stem
+        version = name
         
     metadata = {
         "version": version,
         "trained_on": Path(data_path).name,
         "parameters": parameters,
         "timestamp": datetime.now().isoformat(),
-        "artifact_path": str(artifact_path.name)
     }
     
     metadata_path = artifact_path.parent / f"{artifact_path.stem}_metadata.json"
