@@ -44,10 +44,6 @@ def _write_batch_to_file():
 
     recommendation_batch.clear()
 
-def flush_recommendation_logs():
-    """Flushes any remaining recommendations in the batch to a file."""
-    _write_batch_to_file()
-
 def cleanup_old_logs():
     """Clean up old provenance log files based on retention policy"""
     try:

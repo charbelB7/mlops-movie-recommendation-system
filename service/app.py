@@ -7,7 +7,7 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 
 from artifact import get_artifacts, load_artifacts_from_path
 from recommendation import recommend_for_user
-from provenance import log_recommendation_response, flush_recommendation_logs
+from provenance import log_recommendation_response
 
 app = Flask(__name__)
 
