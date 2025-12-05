@@ -1,0 +1,11 @@
+{
+  "version": "milestone2_dual_2025-12-05T-01-44-39",
+  "trained_on": "train_data.parquet",
+  "parameters": {
+    "epochs": 20,
+    "batch_size": 4096,
+    "lr": 0.0003,
+    "negatives_per_positive": 4
+  },
+  "timestamp": "2025-12-05T01:48:05.796480"
+}

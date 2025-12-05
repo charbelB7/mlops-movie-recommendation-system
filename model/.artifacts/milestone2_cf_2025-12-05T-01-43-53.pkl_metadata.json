@@ -1,0 +1,9 @@
+{
+  "version": "milestone2_cf_2025-12-05T-01-43-53",
+  "trained_on": "train_data.parquet",
+  "parameters": {
+    "k": 100,
+    "alpha": 0.7
+  },
+  "timestamp": "2025-12-05T01:44:39.674826"
+}

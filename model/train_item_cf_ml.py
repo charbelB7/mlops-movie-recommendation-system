@@ -271,13 +271,13 @@ def train(args: argparse.Namespace) -> None:
 
     if args.train is None:
         candidates = [
-            os.path.join(data_dir, "Train", "clean_data.parquet"),
-            os.path.join(data_dir, "Train", "clean_data.csv"),
+            os.path.join(data_dir, "train_data.parquet"),
+            os.path.join(data_dir, "train_data.csv"),
         ]
         train_path = next((p for p in candidates if os.path.exists(p)), None)
         if train_path is None:
             raise FileNotFoundError(
-                "Training data not found in milestone2/model/data/Train/"
+                "Training data not found in model/.data/ (expected train_data.parquet)"
             )
     else:
         train_path = args.train
