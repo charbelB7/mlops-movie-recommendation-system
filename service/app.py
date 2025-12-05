@@ -65,16 +65,16 @@ def recommend(userid: str):
         REQUEST_LATENCY.labels(service=SERVICE_VERSION, endpoint=endpoint).observe(latency)
         
         # Single-line, CSV of up to 20 movie IDs
-        # line = ",".join(recs)
-        # return line, 200, {'Content-Type': 'text/plain'}
-        response_data = {
-            "recommendations": recs,
-            "service_name": SERVICE_NAME,
-            "service_version": SERVICE_VERSION,
-            "timestamp": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-        }
-        log_recommendation_response(response_data)
-        return jsonify(response_data), 200, {'Content-Type': 'application/json'}
+        line = ",".join(recs)
+
+        # Log provenance of the recommendation
+        log_recommendation_response(recs, SERVICE_NAME, SERVICE_VERSION)
+        
+        # Add headers to response
+        response = Response(line, mimetype='text/plain')
+        response.headers['Service-Name'] = SERVICE_NAME
+        response.headers['Service-Version'] = SERVICE_VERSION
+        return response, 200
         
     except ValueError:
         # Handle invalid user ID format (non-numeric)

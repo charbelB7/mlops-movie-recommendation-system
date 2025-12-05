@@ -13,12 +13,18 @@ def _ensure_log_dir_exists():
     if not os.path.exists(LOG_DIR):
         os.makedirs(LOG_DIR)
 
-def log_recommendation_response(response_body: dict):
+def log_recommendation_response(recs: list, service_name: str, service_version: str):
     """
     Logs a recommendation response body. If the batch size is reached,
     it writes the batch to a JSON file.
     """
     _ensure_log_dir_exists()
+    response_body = {
+        "recommendations": recs,
+        "service_name": service_name,
+        "service_version": service_version,
+        "timestamp": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+    }
     recommendation_batch.append(response_body)
 
     if len(recommendation_batch) >= BATCH_SIZE:
