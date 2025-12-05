@@ -9,8 +9,6 @@ from artifact import get_artifacts, load_artifacts_from_path
 from recommendation import recommend_for_user
 from provenance import log_recommendation_response, flush_recommendation_logs
 
-from datetime import datetime, timezone
-
 app = Flask(__name__)
 
 # Get service version from environment variable, default to '1.0.0' for backward compatibility
