@@ -24,7 +24,7 @@ from train_models import (
     train_all,
 )
 
-from ml_model import HybridRecModel  # type: ignore[import]
+from ml_model import HybridRecModel
 
 SELF_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA_DIR = SELF_DIR / '.data'

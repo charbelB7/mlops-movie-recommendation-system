@@ -7,7 +7,10 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Sequence
+from typing import Dict, Sequence, Tuple
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from s3_utils import S3Utils
 
 PARENT_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA_DIR = PARENT_DIR / '.data'
@@ -26,6 +29,7 @@ M2_DUAL_TRAIN_SCRIPT = PARENT_DIR / "train_dual_model.py"
 # We'll assume standard locations.
 M1_DATA = DEFAULT_DATA_DIR / "clean_data.parquet"
 M2_TRAIN_DATA = DEFAULT_DATA_DIR / "Train" / "clean_data.parquet"
+M2_TEST_DATA = DEFAULT_DATA_DIR / "Test" / "clean_data.parquet"
 M2_USER_DATA = DEFAULT_DATA_DIR / "user_data.csv"
 
 DEFAULT_K = 100
@@ -83,6 +87,59 @@ def ensure_user_dataset(path: Path) -> Path:
     raise FileNotFoundError(
         "Missing user attribute dataset required for training: " f"{path}"
     )
+
+
+def prepare_data() -> None:
+    """
+    Fetch latest data from S3 and split into Train/Test sets.
+    """
+    print("\n" + "=" * 68)
+    print("PREPARING DATA")
+    print("=" * 68)
+    
+    # Initialize S3 Utils
+    s3 = S3Utils()
+    
+    # Define paths
+    full_data_path = DEFAULT_DATA_DIR / "clean_data.parquet"
+    train_dir = DEFAULT_DATA_DIR / "Train"
+    test_dir = DEFAULT_DATA_DIR / "Test"
+    
+    # Ensure directories exist
+    DEFAULT_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    train_dir.mkdir(parents=True, exist_ok=True)
+    test_dir.mkdir(parents=True, exist_ok=True)
+    
+    # Download full dataset
+    print(f"Fetching latest dataset from S3...")
+    success = s3.download_file("data/clean_data.parquet", str(full_data_path))
+    
+    if not success:
+        print("Failed to download data from S3. Checking if local data exists...")
+        if not full_data_path.exists():
+            raise RuntimeError("No data available (S3 download failed and no local file).")
+        print("Using existing local data.")
+    
+    # Load data
+    print(f"Loading data from {full_data_path}...")
+    df = pd.read_parquet(full_data_path)
+    print(f"Total records: {len(df)}")
+    
+    # Split data (80/20)
+    print("Splitting data into Train (80%) and Test (20%)...")
+    train_df, test_df = train_test_split(df, test_size=0.2, random_state=42)
+    
+    # Save split datasets
+    train_path = train_dir / "clean_data.parquet"
+    test_path = test_dir / "clean_data.parquet"
+    
+    print(f"Saving Train set to {train_path} ({len(train_df)} records)...")
+    train_df.to_parquet(train_path, index=False)
+    
+    print(f"Saving Test set to {test_path} ({len(test_df)} records)...")
+    test_df.to_parquet(test_path, index=False)
+    
+    print("Data preparation complete.")
 
 
 def train_milestone1(
@@ -180,6 +237,9 @@ def train_all(
 ) -> Dict[str, Path]:
     out_dir = output_dir or DEFAULT_OUTPUT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Prepare data (Fetch -> Split)
+    prepare_data()
 
     artifacts: Dict[str, Path] = {}
 
