@@ -7,7 +7,6 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 
 from artifact import get_artifacts, load_artifacts_from_path
 from recommendation import recommend_for_user
-from provenance import log_recommendation_response
 
 app = Flask(__name__)
 
@@ -65,10 +64,7 @@ def recommend(userid: str):
         # Single-line, CSV of up to 20 movie IDs
         line = ",".join(recs)
 
-        # Log provenance of the recommendation
-        log_recommendation_response(recs, SERVICE_NAME, SERVICE_VERSION)
-        
-        # Add headers to response
+        # Add provenance data as headers to response
         response = Response(line, mimetype='text/plain')
         response.headers['Service-Name'] = SERVICE_NAME
         response.headers['Service-Version'] = SERVICE_VERSION
