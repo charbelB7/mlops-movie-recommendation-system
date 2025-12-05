@@ -8,11 +8,13 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 from artifact import get_artifacts, load_artifacts_from_path
 from recommendation import recommend_for_user
 
-
 app = Flask(__name__)
 
 # Get service version from environment variable, default to '1.0.0' for backward compatibility
 SERVICE_VERSION = os.environ.get('SERVICE_VERSION', '1.0.0')
+
+# Get service name ('service_a' or 'service_b')
+SERVICE_NAME = os.environ.get('SERVICE_NAME')
 
 # Service Health Metrics
 REQUEST_COUNT = Counter('http_requests_total', 'Total HTTP Requests', ['service', 'endpoint', 'method', 'status'])
@@ -61,7 +63,12 @@ def recommend(userid: str):
         
         # Single-line, CSV of up to 20 movie IDs
         line = ",".join(recs)
-        return line, 200, {'Content-Type': 'text/plain'}
+
+        # Add provenance data as headers to response
+        response = Response(line, mimetype='text/plain')
+        response.headers['Service-Name'] = SERVICE_NAME
+        response.headers['Service-Version'] = SERVICE_VERSION
+        return response, 200
         
     except ValueError:
         # Handle invalid user ID format (non-numeric)

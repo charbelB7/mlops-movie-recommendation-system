@@ -5,6 +5,7 @@ services:
     environment:
       - ARTIFACT_PATH=${ARTIFACT_PATH_A:-.artifacts/model_a.pkl.gz}
       - SERVICE_VERSION=${SERVICE_VERSION_A:-1.0.0}
+      - SERVICE_NAME="service_a"
     networks:
       - canary_net
 
@@ -14,6 +15,7 @@ services:
     environment:
       - ARTIFACT_PATH=${ARTIFACT_PATH_B:-.artifacts/model_b.pkl.gz}
       - SERVICE_VERSION=${SERVICE_VERSION_B:-1.0.1}
+      - SERVICE_NAME="service_b"
     networks:
       - canary_net
 
