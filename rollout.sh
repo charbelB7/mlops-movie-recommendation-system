@@ -1,10 +1,3 @@
-#!/bin/bash
-# Rolling restart script that restarts service A and service B sequentially.
-
-set -euo pipefail
-
-echo "Starting rolling restart of services A and B."
-
 # Navigate to the script directory
 cd "$(dirname "$0")"
 

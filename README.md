@@ -46,7 +46,11 @@ python app.py
 ## How it works
 
 ### Machine Learning Overview
-- **Training:** Item-based Collaborative Filtering (IBCF) computed from the **final merged dataset** `clean_data.(parquet|csv)`.
+- **Training:** Item-based Collaborative Filtering (IBCF) computed from the **final merged dataset** `clean_data.parquet`.
+  - **Dynamic Data Pipeline:**
+    - Fetches the latest `clean_data.parquet` from S3 bucket `comp585-team07-s3-bucket` before every training run.
+    - Dynamically splits data into 80% Train and 20% Test sets to ensure fresh evaluation.
+    - Handles missing `rating` columns by falling back to `minutes_watched` or filling with NaNs.
   - Interaction score = explicit `rating` (1–5) when available, otherwise a pseudo-rating derived from `minutes_watched` (capped at 120 min and scaled to 1–5).
   - **Hybrid similarity** = 0.7 × collaborative cosine (user–item matrix) + 0.3 × content cosine (movie metadata from the merged dataset: genres, language, status, numeric features, etc.).
   - Keeps Top‑K neighbors per item (default K=100).

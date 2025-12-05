@@ -24,11 +24,11 @@ from train_models import (
     train_all,
 )
 
-from ml_model import HybridRecModel  # type: ignore[import]
+from ml_model import HybridRecModel
 
 SELF_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA_DIR = SELF_DIR / '.data'
-DEFAULT_ARTIFACTS_DIR = SELF_DIR / 'artifacts'
+DEFAULT_ARTIFACTS_DIR = SELF_DIR / '.artifacts'
 DEFAULT_EVALUATION_DIR = SELF_DIR / '.evaluation'
 
 DEFAULT_TEST_DATA = DEFAULT_DATA_DIR / "Test" / "clean_data.parquet"
@@ -93,7 +93,10 @@ def load_test_interactions(min_positive: int = 1) -> Dict[int, Set[str]]:
         else:
             df["watch_threshold"] = 20.0
         watched_enough = df[MINUTES_COL] >= df["watch_threshold"]
-        no_negative = df[RATING_COL].isna() | (df[RATING_COL] >= 3)
+        if RATING_COL in df.columns:
+            no_negative = df[RATING_COL].isna() | (df[RATING_COL] >= 3)
+        else:
+            no_negative = True
         df.loc[watched_enough & no_negative, "relevant"] = True
 
     relevant = df[df["relevant"]]
@@ -661,6 +664,11 @@ def run_pipeline(
     ml_negatives: int = DEFAULT_ML_NEGATIVES,
 ) -> Dict[str, Any]:
     out_dir = output_dir or DEFAULT_EVALUATION_DIR
+
+    # Always prepare data (fetch from S3 and split) to ensure freshness
+    # even if we are skipping training.
+    from train_models import prepare_data
+    prepare_data()
 
     if not skip_train:
         train_all(
