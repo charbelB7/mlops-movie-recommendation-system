@@ -187,6 +187,55 @@ class CloudService:
             print(f"Unexpected error during sync: {e}")
             return False
 
+    def get_version(self, remote_file_path: str) -> str:
+        """
+        Get the latest version ID for a specified file in S3.
+        
+        Returns the version ID string, or None if the file doesn't exist or has no versions.
+        """
+        try:
+            # List all object versions for the specific file
+            paginator = self.s3.get_paginator('list_object_versions')
+            pages = paginator.paginate(Bucket=self.bucket_name, Prefix=remote_file_path)
+            
+            for page in pages:
+                # Process versions
+                if 'Versions' in page:
+                    for version in page['Versions']:
+                        key = version['Key']
+                        
+                        # Only process exact match (not prefix matches)
+                        if key != remote_file_path:
+                            continue
+                        
+                        # Return the latest version ID
+                        if version.get('IsLatest', False):
+                            return version.get('VersionId')
+                
+                # Process delete markers (if latest is a delete marker, return None)
+                if 'DeleteMarkers' in page:
+                    for delete_marker in page['DeleteMarkers']:
+                        key = delete_marker['Key']
+                        
+                        # Only process exact match
+                        if key != remote_file_path:
+                            continue
+                        
+                        # If latest is a delete marker, file is deleted
+                        if delete_marker.get('IsLatest', False):
+                            print(f"File {remote_file_path} is deleted (latest is a delete marker)")
+                            return None
+            
+            print(f"No versions found for {remote_file_path}")
+            return None
+            
+        except ClientError as e:
+            print(f"Error getting version from S3: {e}")
+            raise e
+        except Exception as e:
+            print(f"Unexpected error getting version: {e}")
+            raise e
+
 def get_project_path(*path_parts):
     """
     Get an absolute path relative to the milestone2 directory.
@@ -216,21 +265,21 @@ def main():
     
     if args.fetch:
         if args.fetch == "data":
-            s3.sync_s3_to_local("", "data")
+            s3.sync_s3_to_local(model_data_dir, "data")
         elif args.fetch == "artifacts":
-            s3.sync_s3_to_local(artifacts_dir, "artifacts")
+            s3.sync_s3_to_local(artifacts_dir, "artifacts/latest")
         elif args.fetch == "all":
             s3.sync_s3_to_local(model_data_dir, "data")
-            s3.sync_s3_to_local(artifacts_dir, "artifacts")
+            s3.sync_s3_to_local(artifacts_dir, "artifacts/latest")
     
     if args.upload:
         if args.upload == "data":
             s3.sync_local_to_s3(model_data_dir, "data")
         elif args.upload == "artifacts":
-            s3.sync_local_to_s3(artifacts_dir, "artifacts")
+            s3.sync_local_to_s3(artifacts_dir, "artifacts/latest")
         elif args.upload == "all":
             s3.sync_local_to_s3(model_data_dir, "data")
-            s3.sync_local_to_s3(artifacts_dir, "artifacts")
+            s3.sync_local_to_s3(artifacts_dir, "artifacts/latest")
 
 if __name__ == "__main__":
     main()
