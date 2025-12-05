@@ -31,7 +31,7 @@ DEFAULT_DATA_DIR = SELF_DIR / '.data'
 DEFAULT_ARTIFACTS_DIR = SELF_DIR / '.artifacts'
 DEFAULT_EVALUATION_DIR = SELF_DIR / '.evaluation'
 
-DEFAULT_TEST_DATA = DEFAULT_DATA_DIR / "Test" / "clean_data.parquet"
+DEFAULT_TEST_DATA = DEFAULT_DATA_DIR / "test_data.parquet"
 K_VALUES = [5, 10, 20]
 MAX_K = max(K_VALUES)
 LOW_HISTORY_THRESHOLD = 3
@@ -59,14 +59,6 @@ def ensure_dataset(path: Path) -> Path:
     alt = path.with_suffix(".csv")
     if alt.exists():
         return alt
-    # Fallback to checking if it exists in model/.data directly if Test/ is missing
-    if "Test" in str(path):
-        fallback = path.parent.parent / path.name
-        if fallback.exists():
-            return fallback
-        fallback_csv = fallback.with_suffix(".csv")
-        if fallback_csv.exists():
-            return fallback_csv
     raise FileNotFoundError(f"Dataset not found: {path}")
 
 
