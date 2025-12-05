@@ -52,14 +52,7 @@ download_data:
   interruptible: true
 
   script:
-    - cd ~
     - echo "Downloading training data from cloud..."
-      
-      # Checkout main and pull latest changes
-    - echo "Updating repository..."
-    - cd team-7
-    - git fetch --all
-    - git reset --hard origin/main
 
     
     # TODO: Implement cloud data download
@@ -80,14 +73,7 @@ train_model:
   needs: ["download_data"]
 
   script:
-    - cd ~
     - echo "Training model..."
-      
-    # Checkout main and pull latest changes
-    - echo "Updating repository..."
-    - cd team-7
-    - git fetch --all
-    - git reset --hard origin/main
     
       # Build model training Docker image
     - echo "Building model training Docker image..."
@@ -118,14 +104,7 @@ upload_artifacts:
   needs: ["train_model"]
 
   script:
-    - cd ~
     - echo "Uploading model artifacts to cloud..."
-      
-    # Checkout main and pull latest changes
-    - echo "Updating repository..."
-    - cd team-7
-    - git fetch --all
-    - git reset --hard origin/main
 
     # TODO: Implement cloud artifact upload
     - echo "PLACEHOLDER Cloud artifact upload not yet implemented"
@@ -145,17 +124,15 @@ download_artifacts:
   needs: ["upload_artifacts"]
 
   script:
-    - cd ~
     - echo "Downloading model artifacts from cloud..."
-
-    # Checkout main and pull latest changes
-    - echo "Updating repository..."
-    - cd team-7
-    - git fetch --all
-    - git reset --hard origin/main
 
     # TODO: Implement cloud artifact download
     - echo "PLACEHOLDER Cloud artifact download not yet implemented"
+
+  artifacts:
+    paths:
+      - service/.artifacts/
+    expire_in: 1 week
 
   allow_failure: false
 
@@ -164,23 +141,18 @@ deploy_service:
   stage: deploy
   
   rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"'
 
   interruptible: true
 
-  needs: ["download_artifacts"]
+  needs:
+    - job: download_artifacts
+      artifacts: true
   
   script:
     - echo "Deploying to production server..."
     
     # Deploy the application
-    - cd ~
-      
-      # Checkout main and pull latest changes
-    - echo "Updating repository..."
-    - cd team-7
-    - git fetch --all
-    - git reset --hard origin/main
       
     # Run the deployment script
     - echo "Restarting the service..."
@@ -201,19 +173,12 @@ deploy_rollout:
 
   interruptible: true
 
-  needs: ["download_artifacts"]
+  needs:
+    - job: download_artifacts
+      artifacts: true
 
   script:
     - echo "Scheduled rollout of new model version..."
-
-    # Navigate to the deployment directory
-    - cd ~
-      
-    # Checkout main and pull latest changes
-    - echo "Updating repository..."
-    - cd team-7
-    - git fetch --all
-    - git reset --hard origin/main
       
     # Make restart script executable and run it
     - chmod +x rollout.sh

@@ -3,10 +3,6 @@ setlocal enabledelayedexpansion
 REM Bring down the existing container if it is running
 docker-compose down
 
-REM Build the data_services image first (needed for cloud_service fetch)
-echo Building data_services image...
-docker-compose build data_pipeline
-
 REM Fetch service versions from metadata
 call versioning.bat
 if %ERRORLEVEL% NEQ 0 exit /b 1

@@ -1,11 +1,5 @@
 @echo off
 setlocal enabledelayedexpansion
-REM Rolling restart script that restarts service A and service B sequentially.
-
-echo Starting rolling restart of services A and B.
-
-REM Navigate to the script directory
-cd /d "%~dp0"
 
 if not defined SERVICE_A_NAME set "SERVICE_A_NAME=service_a"
 if not defined SERVICE_B_NAME set "SERVICE_B_NAME=service_b"
