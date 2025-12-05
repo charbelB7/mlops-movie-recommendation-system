@@ -4,6 +4,7 @@ import numpy as np
 import torch
 
 from ml_model import HybridRecModel
+from artifact import get_artifacts
 
 LOW_HISTORY_THRESHOLD = 3
 ATTRIBUTE_BOOST_CF = 0.3
