@@ -13,4 +13,4 @@ ENV PYTHONUNBUFFERED=1
 
 # Run the automated data pipeline
 # Use 5 minute (300s) batch interval for reasonable processing chunks
-CMD ["python", "automated_data_pipeline.py", "--batch-interval", "300"]
+CMD ["python", "automated_data_pipeline.py", "--batch-interval", "20"]
