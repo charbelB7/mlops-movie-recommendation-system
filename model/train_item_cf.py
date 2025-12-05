@@ -288,7 +288,24 @@ def build_training_frames(
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     # Use only necessary columns
     # Make sure rating_filled exists
-    ratings = df[[USER_COL, ITEM_COL, RATING_COL, MINUTES_COL]].copy()
+    cols_to_use = [USER_COL, ITEM_COL]
+    if MINUTES_COL in df.columns:
+        cols_to_use.append(MINUTES_COL)
+    else:
+        # If minutes_watched is missing, we can't do much if rating is also missing
+        # But let's assume at least one exists or we handle it later
+        pass
+        
+    if RATING_COL in df.columns:
+        cols_to_use.append(RATING_COL)
+    
+    ratings = df[cols_to_use].copy()
+    
+    if RATING_COL not in ratings.columns:
+        ratings[RATING_COL] = np.nan
+        
+    if MINUTES_COL not in ratings.columns:
+        ratings[MINUTES_COL] = np.nan
     ratings[USER_COL] = ratings[USER_COL].astype(int, errors="ignore")
     ratings[ITEM_COL] = ratings[ITEM_COL].astype(str)
     # derive score

@@ -3,17 +3,8 @@ import math
 import numpy as np
 import torch
 
-try:
-    from .artifact import get_artifacts
-    # Try importing from model package
-    from model.ml_model import HybridRecModel
-except ImportError:
-    # Fallback: add parent directory to path and try again
-    import sys
-    import os
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-    from artifact import get_artifacts
-    from model.ml_model import HybridRecModel
+from ml_model import HybridRecModel
+from artifact import get_artifacts
 
 LOW_HISTORY_THRESHOLD = 3
 ATTRIBUTE_BOOST_CF = 0.3
