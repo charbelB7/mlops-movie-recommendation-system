@@ -7,12 +7,17 @@ from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_
 
 from artifact import get_artifacts, load_artifacts_from_path
 from recommendation import recommend_for_user
+from provenance import log_recommendation_response, flush_recommendation_logs
 
+from datetime import datetime, timezone
 
 app = Flask(__name__)
 
 # Get service version from environment variable, default to '1.0.0' for backward compatibility
 SERVICE_VERSION = os.environ.get('SERVICE_VERSION', '1.0.0')
+
+# Get service name ('service_a' or 'service_b')
+SERVICE_NAME = os.environ.get('SERVICE_NAME')
 
 # Service Health Metrics
 REQUEST_COUNT = Counter('http_requests_total', 'Total HTTP Requests', ['service', 'endpoint', 'method', 'status'])
@@ -60,8 +65,16 @@ def recommend(userid: str):
         REQUEST_LATENCY.labels(service=SERVICE_VERSION, endpoint=endpoint).observe(latency)
         
         # Single-line, CSV of up to 20 movie IDs
-        line = ",".join(recs)
-        return line, 200, {'Content-Type': 'text/plain'}
+        # line = ",".join(recs)
+        # return line, 200, {'Content-Type': 'text/plain'}
+        response_data = {
+            "recommendations": recs,
+            "service_name": SERVICE_NAME,
+            "service_version": SERVICE_VERSION,
+            "timestamp": datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        }
+        log_recommendation_response(response_data)
+        return jsonify(response_data), 200, {'Content-Type': 'application/json'}
         
     except ValueError:
         # Handle invalid user ID format (non-numeric)

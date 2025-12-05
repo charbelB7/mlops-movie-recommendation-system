@@ -2,18 +2,24 @@ services:
   service_a:
     container_name: movie_recommendation_a
     build: ./service
+    volumes:
+      - ./service/recommendation_logs/service_a:/app/recommendation_logs
     environment:
       - ARTIFACT_PATH=${ARTIFACT_PATH_A:-.artifacts/model_a.pkl.gz}
       - SERVICE_VERSION=${SERVICE_VERSION_A:-1.0.0}
+      - SERVICE_NAME="service_a"
     networks:
       - canary_net
 
   service_b:
     container_name: movie_recommendation_b
     build: ./service
+    volumes:
+      - ./service/recommendation_logs/service_b:/app/recommendation_logs
     environment:
       - ARTIFACT_PATH=${ARTIFACT_PATH_B:-.artifacts/model_b.pkl.gz}
       - SERVICE_VERSION=${SERVICE_VERSION_B:-1.0.1}
+      - SERVICE_NAME="service_b"
     networks:
       - canary_net
 
