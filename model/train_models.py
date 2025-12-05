@@ -11,6 +11,7 @@ from typing import Dict, Sequence, Tuple
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from s3_utils import S3Utils
+from metadata_manager import create_metadata
 
 PARENT_DIR = Path(__file__).resolve().parent
 DEFAULT_DATA_DIR = PARENT_DIR / '.data'
@@ -24,7 +25,7 @@ M2_DUAL_TRAIN_SCRIPT = PARENT_DIR / "train_dual_model.py"
 
 # Data paths
 # Original code had MILESTONE1_DIR / "model" / "data" / "clean_data.parquet"
-# In team-7/model/data, let's see what we have.
+# In team-7/model/.data, let's see what we have.
 # list_dir output for model/data was not fully shown but numChildren=14.
 # We'll assume standard locations.
 M1_DATA = DEFAULT_DATA_DIR / "clean_data.parquet"
@@ -66,7 +67,7 @@ def ensure_dataset(path: Path) -> Path:
     alt = path.with_suffix(".csv")
     if alt.exists():
         return alt
-    # Fallback to checking if it exists in model/data directly if Train/ is missing
+    # Fallback to checking if it exists in model/.data directly if Train/ is missing
     if "Train" in str(path):
         fallback = path.parent.parent / path.name
         if fallback.exists():
@@ -163,6 +164,12 @@ def train_milestone1(
         str(alpha),
     ]
     run_command(cmd, "train Milestone 1 collaborative filtering model")
+    
+    create_metadata(
+        artifact_path=output_path,
+        data_path=M1_DATA,
+        parameters={"k": k, "alpha": alpha}
+    )
     return output_path
 
 
@@ -189,6 +196,12 @@ def train_milestone2_cf(
         str(alpha),
     ]
     run_command(cmd, "train Milestone 2 hybrid CF model")
+    
+    create_metadata(
+        artifact_path=output_path,
+        data_path=M2_TRAIN_DATA,
+        parameters={"k": k, "alpha": alpha}
+    )
     return output_path
 
 
@@ -221,14 +234,25 @@ def train_milestone2_dual(
         str(max(0, negatives_per_positive)),
     ]
     run_command(cmd, "train Milestone 2 Dual-Model recommender")
+    
+    create_metadata(
+        artifact_path=output_path,
+        data_path=M2_TRAIN_DATA,
+        parameters={
+            "epochs": epochs,
+            "batch_size": batch_size,
+            "lr": lr,
+            "negatives_per_positive": negatives_per_positive
+        }
+    )
     return output_path
 
 
 def train_all(
     *,
     output_dir: Path | None = None,
-    skip_m1: bool = True,
-    skip_m2_cf: bool = True,
+    skip_m1: bool = False,
+    skip_m2_cf: bool = False,
     skip_m2_dual: bool = False,
     ml_epochs: int = DEFAULT_ML_EPOCHS,
     ml_batch_size: int = DEFAULT_ML_BATCH_SIZE,

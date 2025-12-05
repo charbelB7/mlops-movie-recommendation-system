@@ -277,7 +277,7 @@ def train(args: argparse.Namespace) -> None:
         train_path = next((p for p in candidates if os.path.exists(p)), None)
         if train_path is None:
             raise FileNotFoundError(
-                "Training data not found in milestone2/model/data/Train/"
+                "Training data not found in model/.data/Train/"
             )
     else:
         train_path = args.train
