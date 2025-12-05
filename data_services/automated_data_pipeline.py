@@ -43,13 +43,29 @@ class AutomatedDataPipeline:
         self.s3_upload_enabled = upload_to_s3  # Renamed to avoid conflict with upload_to_s3() method
         self.max_size = max_size
         
+        # Validate max_size if provided
+        if self.max_size is not None:
+            if not isinstance(self.max_size, (int, float)):
+                print(f"[{datetime.now()}] WARNING: max_size should be a number, got {type(self.max_size)}: {self.max_size}")
+                try:
+                    self.max_size = int(self.max_size)
+                except (ValueError, TypeError):
+                    print(f"[{datetime.now()}] ERROR: Could not convert max_size to int, setting to None")
+                    self.max_size = None
+            elif self.max_size <= 0:
+                print(f"[{datetime.now()}] WARNING: max_size must be positive, got {self.max_size}, setting to None")
+                self.max_size = None
+            else:
+                self.max_size = int(self.max_size)  # Ensure it's an int
+                print(f"[{datetime.now()}] Initialized with max_size={self.max_size} (type: {type(self.max_size)})")
+        
         # Default to model/data directory (one level up from data_services)
         if data_dir is None:
             # Get script directory (data_services)
             script_dir = os.path.dirname(os.path.abspath(__file__))
             # Go up one level to milestone2, then to model/data
             milestone2_dir = os.path.dirname(script_dir)
-            self.data_dir = os.path.join(milestone2_dir, 'model', 'data')
+            self.data_dir = os.path.join(milestone2_dir, 'model', '.data')
         else:
             self.data_dir = os.path.expanduser(data_dir)
         self.batch_interval = batch_interval
@@ -172,15 +188,27 @@ class AutomatedDataPipeline:
         if 'status' in raw_df.columns:
             raw_df.loc[raw_df['status'].isna(), 'status'] = 'Released'
         
-        # Drop unnecessary and empty columns (for batches, use percentage threshold)
-        # Drop columns where >80% of values are missing
-        threshold = max(1, int(len(raw_df) * 0.8))
-        columns_to_drop = raw_df.columns[raw_df.isnull().sum() > threshold]
-        if len(columns_to_drop) > 0:
-            print(f"[{datetime.now()}] Dropping columns with >80% missing values: {columns_to_drop.tolist()}")
-            raw_df.drop(columns=columns_to_drop, inplace=True)
+        # Critical columns that must NEVER be dropped, regardless of missing values
+        # These are essential columns from the dataset schema
+        critical_columns = [
+            'user_id', 'age', 'movie_id', 'minutes_wrating', 'timestamp_id', 'tmdb_id',
+            'title', 'original_tit', 'adult', 'budget', 'genres_id', 'homepage',
+            'overview', 'popularity', 'poster_pat', 'productior', 'release_da',
+            'revenue', 'runtime', 'spoken_lai', 'vote_avera', 'vote_coun', 'profit',
+            'rating', 'minutes_watched', 'timestamp',  # Additional critical columns
+            # Handle variations/partial names that might appear
+            'original_title', 'poster_path', 'release_date', 'spoken_languages',
+            'vote_average', 'vote_count', 'production_companies', 'production_countries'
+        ]
         
-        # Drop redundant columns
+        # Drop fully empty columns (100% null) EXCEPT critical columns
+        # This preserves schema for important columns while cleaning up truly unused ones
+        for col in raw_df.columns:
+            if col not in critical_columns and raw_df[col].isna().all():
+                print(f"[{datetime.now()}] Dropping fully empty column: {col}")
+                raw_df.drop(columns=[col], inplace=True)
+        
+        # Drop redundant columns (only these specific redundant name columns, not based on missing values)
         redundant_cols = ['imdb_id', 'production_countries_name', 'genres_name', 
                           'production_companies_name', 'spoken_languages_name']
         existing_redundant = [col for col in redundant_cols if col in raw_df.columns]
@@ -747,12 +775,15 @@ class AutomatedDataPipeline:
     
     def trim_dataset_to_max_size(self, df: pd.DataFrame) -> pd.DataFrame:
         """
-        Trim dataset to max_size if it exceeds the limit.
+        Trim dataset to max_size ONLY when it exceeds the limit.
+        This method should only be called when len(df) > max_size.
         
         Heuristic:
         1. First, remove old entries where minutes_watched < 50% of movie runtime
         2. Then, remove old entries with empty/null rating column
         3. Finally, remove oldest entries until there's space for new entries
+        
+        NOTE: Critical columns ('rating', 'runtime') are NEVER removed - only rows with null values in these columns may be removed during trimming.
         
         Args:
             df: Combined dataset (existing + new)
@@ -760,7 +791,18 @@ class AutomatedDataPipeline:
         Returns:
             Trimmed DataFrame
         """
-        if self.max_size is None or len(df) <= self.max_size:
+        # Double-check: only trim if we exceed max_size
+        # Add explicit type checking and validation
+        if self.max_size is None:
+            print(f"[{datetime.now()}] max_size is None, skipping trim")
+            return df
+        
+        if not isinstance(self.max_size, (int, float)) or self.max_size <= 0:
+            print(f"[{datetime.now()}] WARNING: Invalid max_size value: {self.max_size} (type: {type(self.max_size)}), skipping trim")
+            return df
+        
+        if len(df) <= self.max_size:
+            print(f"[{datetime.now()}] Dataset size ({len(df)}) does not exceed max_size ({self.max_size}), skipping trim")
             return df
         
         print(f"[{datetime.now()}] Dataset size ({len(df)}) exceeds max_size ({self.max_size}), trimming...")
@@ -921,9 +963,21 @@ class AutomatedDataPipeline:
         # Apply one-hot encoding to the combined dataset to ensure consistency
         combined_data = self.apply_onehot_encoding(combined_data)
         
-        # Trim dataset to max_size if specified
+        # Trim dataset to max_size ONLY if it exceeds the limit
+        # We want to grow to max_size first, then trim when we exceed it
+        print(f"[{datetime.now()}] Checking trim condition: dataset_size={len(combined_data)}, max_size={self.max_size}, type(max_size)={type(self.max_size)}")
+        
         if self.max_size is not None:
-            combined_data = self.trim_dataset_to_max_size(combined_data)
+            # Validate max_size is a positive number
+            if not isinstance(self.max_size, (int, float)) or self.max_size <= 0:
+                print(f"[{datetime.now()}] WARNING: Invalid max_size value: {self.max_size} (type: {type(self.max_size)}), skipping trim")
+            elif len(combined_data) > self.max_size:
+                print(f"[{datetime.now()}] Dataset size ({len(combined_data)}) exceeds max_size ({self.max_size}), trimming...")
+                combined_data = self.trim_dataset_to_max_size(combined_data)
+            else:
+                print(f"[{datetime.now()}] Dataset size ({len(combined_data)}) is below max_size ({self.max_size}), no trimming needed")
+        else:
+            print(f"[{datetime.now()}] max_size is None, no size limit - dataset size: {len(combined_data)}")
         
         # Ensure list columns are consistently lists before saving to parquet
         list_columns = ['genres_id', 'production_companies_id', 'production_countries_iso_3166_1', 
@@ -947,6 +1001,30 @@ class AutomatedDataPipeline:
                 except Exception as e:
                     print(f"[{datetime.now()}] Warning: Could not convert datetime for {col}: {e}", flush=True)
         
+        # Handle completely empty columns (100% null) - ensure they have a proper dtype for parquet
+        # Empty columns with object dtype can cause issues when saving to parquet
+        for col in combined_data.columns:
+            if combined_data[col].isna().all():  # Column is completely empty
+                # Check current dtype
+                current_dtype = combined_data[col].dtype
+                # If it's object dtype (which pandas uses for all-null columns by default), 
+                # convert to a more specific nullable dtype
+                if current_dtype == 'object':
+                    # Try to infer a better dtype based on column name or use float64 as default
+                    if 'id' in col.lower() or col.endswith('_id'):
+                        # Likely an ID column, use nullable int64
+                        combined_data[col] = combined_data[col].astype('Int64')  # Nullable integer
+                    elif 'date' in col.lower() or 'time' in col.lower():
+                        # Likely a date/time column, keep as object (will be handled by datetime conversion above if needed)
+                        pass
+                    else:
+                        # Default to nullable float64 for numeric columns, or keep object for strings
+                        # Check if column name suggests it's numeric
+                        numeric_keywords = ['count', 'average', 'rating', 'score', 'budget', 'revenue', 'profit', 'popularity']
+                        if any(keyword in col.lower() for keyword in numeric_keywords):
+                            combined_data[col] = combined_data[col].astype('Float64')  # Nullable float
+                        # Otherwise keep as object (string) - parquet can handle nullable object columns
+        
         # Save updated training dataset as both parquet and CSV in data directory root
         try:
             combined_data.to_parquet(clean_parquet_path, index=False)
@@ -962,7 +1040,14 @@ class AutomatedDataPipeline:
                     print(f"[{datetime.now()}] Column {col} has issue: {col_err}", flush=True)
             raise
         
-        combined_data.to_csv(clean_csv_path, index=False)
+        # Save CSV file (independent of parquet - will save even if parquet fails above)
+        try:
+            combined_data.to_csv(clean_csv_path, index=False)
+            print(f"[{datetime.now()}] Successfully saved CSV file", flush=True)
+        except Exception as e:
+            print(f"[{datetime.now()}] ERROR saving CSV: {e}", flush=True)
+            # Don't raise - CSV is optional, continue with uploads
+        
         print(f"[{datetime.now()}] Saved training dataset to:")
         print(f"  - {clean_parquet_path}")
         print(f"  - {clean_csv_path}")
@@ -1036,6 +1121,19 @@ class AutomatedDataPipeline:
         print(f"  Batch interval: {self.batch_interval} seconds", flush=True)
         print(f"  S3 upload: {'enabled' if self.s3_upload_enabled else 'disabled'}", flush=True)
         print(f"  Max dataset size: {self.max_size if self.max_size else 'unlimited'}", flush=True)
+        
+        # Check and log current training dataset size
+        clean_parquet_path = os.path.join(self.data_dir, 'clean_data.parquet')
+        dataset_size = 0
+        if os.path.exists(clean_parquet_path):
+            try:
+                existing_data = pd.read_parquet(clean_parquet_path)
+                dataset_size = len(existing_data)
+                print(f"[{datetime.now()}] Current training dataset size: {dataset_size:,} rows (from {clean_parquet_path})", flush=True)
+            except Exception as e:
+                print(f"[{datetime.now()}] Warning: Could not read clean_data.parquet to check size: {e}", flush=True)
+        else:
+            print(f"[{datetime.now()}] No existing training dataset found - will create new one", flush=True)
         
         try:
             # Consume Kafka messages (same pattern as kafka_monitor.py for service use)
@@ -1117,7 +1215,7 @@ if __name__ == '__main__':
     parser.add_argument('--kafka-server', default='fall2025-comp585.cs.mcgill.ca:9092', 
                        help='Kafka server address')
     parser.add_argument('--topic', default='movielog7', help='Kafka topic name')
-    parser.add_argument('--data-dir', default=None, help='Data directory path (default: model/data)')
+    parser.add_argument('--data-dir', default=None, help='Data directory path (default: model/.data)')
     parser.add_argument('--batch-interval', type=int, default=3600, 
                        help='Batch processing interval in seconds (default: 3600 = 1 hour)')
     parser.add_argument('--no-s3-upload', action='store_true', 

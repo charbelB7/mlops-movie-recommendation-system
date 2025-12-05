@@ -12,7 +12,7 @@ validation:
   interruptible: true
 
   variables:
-    GIT_STRATEGY: clone
+    GIT_STRATEGY: none
 
   script:
     # Check if test infrastructure exists
@@ -51,6 +51,9 @@ download_data:
 
   interruptible: true
 
+  variables:
+    GIT_STRATEGY: none
+
   script:
     - echo "Downloading training data from cloud..."
 
@@ -69,6 +72,9 @@ train_model:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
   interruptible: true
+
+  variables:
+    GIT_STRATEGY: none
 
   needs: ["download_data"]
 
@@ -101,6 +107,9 @@ upload_artifacts:
 
   interruptible: true
 
+  variables:
+    GIT_STRATEGY: none
+
   needs: ["train_model"]
 
   script:
@@ -120,6 +129,9 @@ download_artifacts:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
   interruptible: true
+
+  variables:
+    GIT_STRATEGY: none
 
   needs: ["upload_artifacts"]
 
@@ -144,6 +156,9 @@ deploy_service:
     - if: '$CI_COMMIT_BRANCH == "main" && $CI_PIPELINE_SOURCE != "schedule"'
 
   interruptible: true
+
+  variables:
+    GIT_STRATEGY: none
 
   needs:
     - job: download_artifacts
@@ -172,6 +187,9 @@ deploy_rollout:
     - if: '$CI_PIPELINE_SOURCE == "schedule"'
 
   interruptible: true
+
+  variables:
+    GIT_STRATEGY: none
 
   needs:
     - job: download_artifacts
