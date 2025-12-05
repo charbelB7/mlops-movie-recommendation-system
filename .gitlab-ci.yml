@@ -98,7 +98,7 @@ train_model:
 
       # Run model training
     - echo "Running model training..."
-    - docker run --rm -v $(pwd)/model/.artifacts:/model/.artifacts model-trainer:latest
+    - docker run --rm -v $(pwd)/model/.artifacts:/model/.artifacts -v $(pwd)/model/.data:/model/.data -e AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY -e AWS_REGION=$AWS_REGION -e AWS_S3_BUCKET_NAME=$AWS_S3_BUCKET_NAME model-trainer:latest
 
       # Cleanup
     - echo "Cleaning up Docker images..."
@@ -125,9 +125,21 @@ upload_artifacts:
 
   script:
     - echo "Uploading model artifacts to cloud..."
-
-    # TODO: Implement cloud artifact upload
-    - echo "PLACEHOLDER Cloud artifact upload not yet implemented"
+    
+    # Build data services Docker image
+    - echo "Building data services Docker image..."
+    - docker build -f data_services/Dockerfile -t data-services:latest ./data_services
+    
+    # Run upload_artifacts.py to upload artifacts to S3
+    # Note: Docker containers don't inherit host env vars, so we pass them explicitly
+    - echo "Uploading artifacts to S3..."
+    - docker run --rm -v $(pwd)/model/.artifacts:/model/.artifacts -e AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY -e AWS_REGION=$AWS_REGION -e AWS_S3_BUCKET_NAME=$AWS_S3_BUCKET_NAME data-services:latest python upload_artifacts.py
+    
+    # Cleanup
+    - echo "Cleaning up Docker images..."
+    - docker rmi data-services:latest || true
+    
+    - echo "Artifact upload completed successfully."
   
   allow_failure: false
 
