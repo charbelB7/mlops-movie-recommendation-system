@@ -5,7 +5,7 @@ docker-compose down
 docker rmi team-7-service_a
 docker rmi team-7-service_b
 docker rmi team-7-kafka_monitor
-
+docker rmi team-7-data_pipeline
 # Remove the proxy
 docker rmi nginx
 docker rmi prom/prometheus

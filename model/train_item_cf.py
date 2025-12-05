@@ -1,7 +1,7 @@
 """
 Item-based Collaborative Filtering training*
 
-- Reads milestone1/model/data/clean_data.(csv|parquet)
+- Reads model/.data/clean_data.(csv|parquet)
 - Uses user-item interactions from `rating` (explicit) or `minutes_watched` (implicit) to build item vectors.
 - Builds a hybrid item–item similarity matrix that combines:
     * Collaborative similarity (cosine over user-rating vectors)
@@ -409,7 +409,7 @@ def main():
         default=None,
         help=(
             "Optional path to CSV/Parquet containing demographics for all users. "
-            "When omitted, the script attempts to use data/user_data.(parquet|csv)."
+            "When omitted, the script attempts to use .data/user_data.(parquet|csv)."
         ),
     )
     args = ap.parse_args()
@@ -426,7 +426,7 @@ def main():
         clean_path = next((p for p in candidates if os.path.exists(p)), None)
         if clean_path is None:
             raise FileNotFoundError(
-                "clean_data.(csv|parquet) not found. Please place it in milestone1/model/data/"
+                "clean_data.(csv|parquet) not found. Please place it in model/.data/"
             )
     else:
         clean_path = args.clean
