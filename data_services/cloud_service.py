@@ -187,6 +187,28 @@ class CloudService:
             print(f"Unexpected error during sync: {e}")
             return False
 
+    def copy_object(self, source_key: str, dest_key: str) -> None:
+        """
+        Copy an object within the same S3 bucket from source_key to dest_key.
+        This is used for renaming objects in S3.
+        
+        Note: Requires s3:GetObject permission on source and s3:PutObject on destination.
+        
+        Args:
+            source_key: Source object key in S3
+            dest_key: Destination object key in S3
+        """
+        try:
+            copy_source = {'Bucket': self.bucket_name, 'Key': source_key}
+            self.s3.copy_object(CopySource=copy_source, Bucket=self.bucket_name, Key=dest_key)
+            print(f"Copied {source_key} to {dest_key}")
+        except ClientError as e:
+            if e.response['Error']['Code'] == 'NoSuchKey':
+                print(f"Warning: {source_key} does not exist in S3, skipping copy")
+            else:
+                print(f"Error copying object in S3: {e}")
+                raise e
+
     def get_version(self, remote_file_path: str) -> str:
         """
         Get the latest version ID for a specified file in S3.
@@ -267,19 +289,19 @@ def main():
         if args.fetch == "data":
             s3.sync_s3_to_local(model_data_dir, "data")
         elif args.fetch == "artifacts":
-            s3.sync_s3_to_local(artifacts_dir, "artifacts/latest")
+            s3.sync_s3_to_local(artifacts_dir, "model/latest")
         elif args.fetch == "all":
             s3.sync_s3_to_local(model_data_dir, "data")
-            s3.sync_s3_to_local(artifacts_dir, "artifacts/latest")
+            s3.sync_s3_to_local(artifacts_dir, "model/latest")
     
     if args.upload:
         if args.upload == "data":
             s3.sync_local_to_s3(model_data_dir, "data")
         elif args.upload == "artifacts":
-            s3.sync_local_to_s3(artifacts_dir, "artifacts/latest")
+            s3.sync_local_to_s3(artifacts_dir, "model/latest")
         elif args.upload == "all":
             s3.sync_local_to_s3(model_data_dir, "data")
-            s3.sync_local_to_s3(artifacts_dir, "artifacts/latest")
+            s3.sync_local_to_s3(artifacts_dir, "model/latest")
 
 if __name__ == "__main__":
     main()

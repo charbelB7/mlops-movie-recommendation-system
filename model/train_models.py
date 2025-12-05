@@ -11,6 +11,7 @@ from typing import Dict, Sequence, Tuple
 import pandas as pd
 from sklearn.model_selection import train_test_split
 from s3_utils import S3Utils
+s3 = S3Utils()
 from metadata_manager import create_metadata
 
 PARENT_DIR = Path(__file__).resolve().parent
@@ -89,20 +90,10 @@ def prepare_data() -> None:
     print("PREPARING DATA")
     print("=" * 68)
     
-    # Initialize S3 Utils
-    s3 = S3Utils()
     
     # Define paths
     full_data_path = DEFAULT_DATA_DIR / "clean_data.parquet"
-    # Download full dataset
-    print(f"Fetching latest dataset from S3...")
-    success = s3.download_file("data/clean_data.parquet", str(full_data_path))
     
-    if not success:
-        print("Failed to download data from S3. Checking if local data exists...")
-        if not full_data_path.exists():
-            raise RuntimeError("No data available (S3 download failed and no local file).")
-        print("Using existing local data.")
     
     # Load data
     print(f"Loading data from {full_data_path}...")
@@ -192,7 +183,7 @@ def train_milestone2_dual(
     batch_size: int = DEFAULT_ML_BATCH_SIZE,
     lr: float = DEFAULT_ML_LR,
     negatives_per_positive: int = DEFAULT_ML_NEGATIVES,
-) -> Path:
+) -> Tuple[Path, Path]:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     cmd = [
@@ -215,7 +206,7 @@ def train_milestone2_dual(
     ]
     run_command(cmd, "train Milestone 2 Dual-Model recommender")
     
-    create_metadata(
+    metadata_path = create_metadata(
         artifact_path=output_path,
         data_path=M2_TRAIN_DATA,
         parameters={
@@ -225,7 +216,7 @@ def train_milestone2_dual(
             "negatives_per_positive": negatives_per_positive
         }
     )
-    return output_path
+    return output_path,metadata_path
 
 
 def train_all(
@@ -258,7 +249,9 @@ def train_all(
         artifacts["milestone2_cf"] = m2_cf_path
 
     if not skip_m2_dual:
+ 
         m2_dual_path = generate_artifact_path("milestone2_dual", out_dir)
+        
         train_milestone2_dual(
             output_path=m2_dual_path,
             epochs=ml_epochs,

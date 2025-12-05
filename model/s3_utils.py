@@ -1,36 +1,34 @@
-import boto3
-import os
-from dotenv import load_dotenv
-from botocore.exceptions import ClientError
+"""
+S3Utils is now a wrapper around CloudService to maintain backward compatibility.
+All functionality is provided by CloudService from data_services/cloud_service.py
+"""
+import sys
+from pathlib import Path
 
-class S3Utils:
-    def __init__(self):
-        load_dotenv()
-        self.access_key = os.getenv("AWS_ACCESS_KEY_ID")
-        self.secret_key = os.getenv("AWS_SECRET_ACCESS_KEY")
-        self.region = os.getenv("AWS_REGION")
-        self.bucket_name = os.getenv("AWS_S3_BUCKET_NAME")
-        
-        if not all([self.access_key, self.secret_key, self.region, self.bucket_name]):
-            print("Warning: AWS credentials not fully found in environment variables.")
-            
-        self.s3 = boto3.client(
-            's3', 
-            aws_access_key_id=self.access_key, 
-            aws_secret_access_key=self.secret_key, 
-            region_name=self.region
-        )
+# Add parent directory to path to import CloudService
+parent_dir = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(parent_dir))
 
+from data_services.cloud_service import CloudService
+
+
+class S3Utils(CloudService):
+    """
+    Backward-compatible wrapper around CloudService.
+    Reuses all functionality from CloudService while maintaining the S3Utils interface.
+    """
+    
     def download_file(self, remote_file_path: str, local_file_path: str) -> bool:
-        os.makedirs(os.path.dirname(local_file_path), exist_ok=True)
+        """
+        Download file from S3. Wrapper around CloudService.download_file()
+        that maintains the original return type (bool instead of raising exceptions).
+        """
         try:
-            print(f"Downloading {remote_file_path} from bucket {self.bucket_name}...")
-            self.s3.download_file(self.bucket_name, remote_file_path, local_file_path)
-            print(f"File downloaded successfully to {local_file_path}")
+            # Call parent's download_file which may raise exceptions
+            super().download_file(remote_file_path, local_file_path)
             return True
-        except ClientError as e:
+        except Exception as e:
             print(f"Error downloading file from S3: {e}")
             return False
-        except Exception as e:
-            print(f"Unexpected error downloading file from S3: {e}")
-            return False
+
+

@@ -8,7 +8,8 @@ def create_metadata(
     artifact_path: Path | str,
     data_path: Path | str,
     parameters: Dict[str, Any],
-    version: str | None = None
+    version: str | None = None,
+    data_version: str | None = None 
 ) -> Path:
     """
     Creates a metadata.json file for a given model artifact.
@@ -18,7 +19,7 @@ def create_metadata(
         data_path: Path to the data used for training
         parameters: Dictionary of model parameters
         version: Optional version string. If None, derived from artifact name.
-        
+        data_version: Optional version string for the data used for training. If None, derived from data path.
     Returns:
         Path to the created metadata file.
     """
@@ -36,6 +37,7 @@ def create_metadata(
         "trained_on": Path(data_path).name,
         "parameters": parameters,
         "timestamp": datetime.now().isoformat(),
+        "data_version": data_version
     }
     
     metadata_path = artifact_path.parent / f"{artifact_path.stem}_metadata.json"

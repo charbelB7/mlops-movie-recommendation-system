@@ -56,10 +56,21 @@ download_data:
 
   script:
     - echo "Downloading training data from cloud..."
-
     
-    # TODO: Implement cloud data download
-    - echo "PLACEHOLDER Cloud data download not yet implemented"
+    # Build data services Docker image
+    - echo "Building data services Docker image..."
+    - docker build -f data_services/Dockerfile -t data-services:latest ./data_services
+    
+    # Run cloud_service.py to fetch data from S3
+    # Note: Docker containers don't inherit host env vars, so we pass them explicitly
+    - echo "Fetching data from S3..."
+    - docker run --rm -v $(pwd)/model/.data:/model/.data -e AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY -e AWS_REGION=$AWS_REGION -e AWS_S3_BUCKET_NAME=$AWS_S3_BUCKET_NAME data-services:latest python cloud_service.py --fetch data
+    
+    # Cleanup
+    - echo "Cleaning up Docker images..."
+    - docker rmi data-services:latest || true
+    
+    - echo "Data download completed successfully."
   
   allow_failure: false
 
@@ -137,9 +148,21 @@ download_artifacts:
 
   script:
     - echo "Downloading model artifacts from cloud..."
-
-    # TODO: Implement cloud artifact download
-    - echo "PLACEHOLDER Cloud artifact download not yet implemented"
+    
+    # Build data services Docker image
+    - echo "Building data services Docker image..."
+    - docker build -f data_services/Dockerfile -t data-services:latest ./data_services
+    
+    # Run cloud_service.py to fetch artifacts from S3
+    # Note: Docker containers don't inherit host env vars, so we pass them explicitly
+    - echo "Fetching artifacts from S3..."
+    - docker run --rm -v $(pwd)/service/.artifacts:/service/.artifacts -e AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY -e AWS_REGION=$AWS_REGION -e AWS_S3_BUCKET_NAME=$AWS_S3_BUCKET_NAME data-services:latest python cloud_service.py --fetch artifacts
+    
+    # Cleanup
+    - echo "Cleaning up Docker images..."
+    - docker rmi data-services:latest || true
+    
+    - echo "Artifacts download completed successfully."
 
   artifacts:
     paths:
