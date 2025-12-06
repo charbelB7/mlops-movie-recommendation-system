@@ -1,6 +1,7 @@
 import os
 import argparse
 from time import time
+from datetime import datetime
 
 from flask import Flask, Response, jsonify, request
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
@@ -15,6 +16,9 @@ SERVICE_VERSION = os.environ.get('SERVICE_VERSION', '1.0.0')
 
 # Get service name ('service_a' or 'service_b')
 SERVICE_NAME = os.environ.get('SERVICE_NAME')
+
+# Log file for recommendation requests
+RECOMMENDATION_LOG_FILE = os.environ.get('RECOMMENDATION_LOG_FILE', './recommendation_requests.log')
 
 # Service Health Metrics
 REQUEST_COUNT = Counter('http_requests_total', 'Total HTTP Requests', ['service', 'endpoint', 'method', 'status'])
@@ -60,6 +64,16 @@ def recommend(userid: str):
         latency = time() - start_time
         REQUEST_COUNT.labels(service=SERVICE_VERSION, endpoint=endpoint, method=method, status='200').inc()
         REQUEST_LATENCY.labels(service=SERVICE_VERSION, endpoint=endpoint).observe(latency)
+        
+        # Log the recommendation request
+        try:
+            timestamp = datetime.now().isoformat()
+            log_line = f"{timestamp},{uid},{SERVICE_VERSION},{','.join(recs)}\n"
+            with open(RECOMMENDATION_LOG_FILE, 'a', encoding='utf-8') as f:
+                f.write(log_line)
+        except Exception as log_error:
+            # Don't fail the request if logging fails
+            print(f"Warning: Failed to log recommendation: {log_error}")
         
         # Single-line, CSV of up to 20 movie IDs
         line = ",".join(recs)

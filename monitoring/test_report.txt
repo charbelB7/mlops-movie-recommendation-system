@@ -1,0 +1,21 @@
+Metrics Report Generated: 2025-12-05T20:38:09.682886
+Analysis Period: 2025-12-04T20:38:09.682886 to 2025-12-05T20:38:09.682886
+Lookback: 24 hours, Excluding recent: 0 hours
+
+--------------------------------------------------------------------------------
+
+Service Version: 1.0.0
+  Total Recommendations: 3
+  Positive Recommendations: 2
+  Users with Activity: 1
+  Precision: 0.6667
+  Recall: 2.0000
+--------------------------------------------------------------------------------
+
+Service Version: 2.0.0
+  Total Recommendations: 3
+  Positive Recommendations: 3
+  Users with Activity: 3
+  Precision: 1.0000
+  Recall: 1.0000
+--------------------------------------------------------------------------------
