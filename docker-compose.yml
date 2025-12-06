@@ -30,6 +30,18 @@ services:
       - service_a
       - service_b
 
+  kafka_monitor_async:
+    container_name: kafka_monitor
+    build: ./monitoring
+    command: ["python", "kafka_monitor_new.py"]
+    volumes:
+      - ./monitoring/monitoring_logs:/monitoring/monitoring_logs
+    networks:
+      - canary_net
+    depends_on:
+      - service_a
+      - service_b
+
   data_pipeline:
     container_name: data_pipeline
     build: ./data_services
