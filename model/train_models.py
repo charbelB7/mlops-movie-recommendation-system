@@ -10,8 +10,6 @@ from pathlib import Path
 from typing import Dict, Sequence, Tuple
 import pandas as pd
 from sklearn.model_selection import train_test_split
-from s3_utils import S3Utils
-s3 = S3Utils()
 from metadata_manager import create_metadata
 
 PARENT_DIR = Path(__file__).resolve().parent

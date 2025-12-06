@@ -101,7 +101,7 @@ train_model:
     
       # Build model training Docker image
     - echo "Building model training Docker image..."
-    - docker build -f model/Dockerfile -t model-trainer:latest ./model
+    - docker build -f model/Dockerfile -t model-trainer:latest .
 
       # Run model training
     - echo "Running model training..."
@@ -133,7 +133,9 @@ upload_artifacts:
   variables:
     GIT_STRATEGY: none
 
-  needs: ["train_model"]
+  needs :
+    - job: train_model
+      artifacts: true
 
   script:
     - echo "Uploading model artifacts to cloud..."

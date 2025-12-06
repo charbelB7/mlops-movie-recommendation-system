@@ -3,7 +3,10 @@ FROM python:3.13-slim
 
 WORKDIR /model
 
-COPY ./ ./
+# Copy model directory
+COPY model/ ./
+# Copy data_services for S3 operations  
+COPY data_services/ /data_services/
 
 # Install dependencies
 # Since it's a container, --no-cache-dir forces reinstallation of packages everytime, which is what we want
