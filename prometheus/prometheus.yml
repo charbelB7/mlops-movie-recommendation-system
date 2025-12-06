@@ -4,11 +4,11 @@ global:
 scrape_configs:
   - job_name: 'v1'
     static_configs:
-      - targets: ['movie_recommendation_v1:8080']
+      - targets: ['movie_recommendation_a:8080']
 
   - job_name: 'v2'
     static_configs:
-      - targets: ['movie_recommendation_v2:8080']
+      - targets: ['movie_recommendation_b:8080']
 
   - job_name: 'kafka_monitor'
     static_configs:
