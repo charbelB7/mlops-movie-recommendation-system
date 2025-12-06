@@ -2,7 +2,10 @@ services:
   service_a:
     container_name: movie_recommendation_a
     build: ./service
+    volumes:
+      - ./logs:/logs
     environment:
+      - RECOMMENDATION_LOG_FILE=/logs/recommendation_requests.log
       - ARTIFACT_PATH=${ARTIFACT_PATH_A:-.artifacts/model_a.pkl.gz}
       - SERVICE_VERSION=${SERVICE_VERSION_A:-1.0.0}
       - SERVICE_NAME="service_a"
@@ -12,7 +15,10 @@ services:
   service_b:
     container_name: movie_recommendation_b
     build: ./service
+    volumes:
+      - ./logs:/logs
     environment:
+      - RECOMMENDATION_LOG_FILE=/logs/recommendation_requests.log
       - ARTIFACT_PATH=${ARTIFACT_PATH_B:-.artifacts/model_b.pkl.gz}
       - SERVICE_VERSION=${SERVICE_VERSION_B:-1.0.1}
       - SERVICE_NAME="service_b"
