@@ -102,7 +102,10 @@ class CloudService:
                     local_file_path = os.path.join(local_dir, relative_path)
                     
                     # Create local directory structure if needed
-                    os.makedirs(os.path.dirname(local_file_path), exist_ok=True)
+                    # Only create directory if there's a parent directory (not root-level files)
+                    local_file_dir = os.path.dirname(local_file_path)
+                    if local_file_dir:
+                        os.makedirs(local_file_dir, exist_ok=True)
                     
                     # Download the file
                     try:
@@ -287,10 +290,17 @@ def main():
     
     if args.fetch:
         if args.fetch == "data":
+            # Ensure .data directory exists before syncing
+            os.makedirs(model_data_dir, exist_ok=True)
             s3.sync_s3_to_local(model_data_dir, "data")
         elif args.fetch == "artifacts":
+            # Ensure .artifacts directory exists before syncing
+            os.makedirs(artifacts_dir, exist_ok=True)
             s3.sync_s3_to_local(artifacts_dir, "model/latest")
         elif args.fetch == "all":
+            # Ensure directories exist before syncing
+            os.makedirs(model_data_dir, exist_ok=True)
+            os.makedirs(artifacts_dir, exist_ok=True)
             s3.sync_s3_to_local(model_data_dir, "data")
             s3.sync_s3_to_local(artifacts_dir, "model/latest")
     
