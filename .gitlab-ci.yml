@@ -105,7 +105,12 @@ train_model:
     - docker rmi model-trainer:latest || true
 
     - echo "Model training completed successfully."
-  
+
+  artifacts:
+    paths:
+      - model/.artifacts/
+    expire_in: 1 week
+    
   allow_failure: false
 
 # Upload trained artifacts to cloud
