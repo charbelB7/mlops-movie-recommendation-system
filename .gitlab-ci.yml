@@ -72,6 +72,11 @@ download_data:
     
     - echo "Data download completed successfully."
   
+  artifacts:
+    paths:
+      - model/.data/
+    expire_in: 1 week
+  
   allow_failure: false
 
 # Train model using Docker
@@ -87,7 +92,9 @@ train_model:
   variables:
     GIT_STRATEGY: none
 
-  needs: ["download_data"]
+  needs:
+    - job: download_data
+      artifacts: true
 
   script:
     - echo "Training model..."
