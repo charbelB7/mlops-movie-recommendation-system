@@ -74,4 +74,5 @@
 # These folders will be ignored once we have full cloud integration.
 # **/.data
 # **/.artifacts
-service/recommendation_logs
+**/monitoring_logs
+**/recommendation_requests.log
