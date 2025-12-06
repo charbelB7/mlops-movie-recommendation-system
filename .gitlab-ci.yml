@@ -101,7 +101,7 @@ train_model:
     
       # Build model training Docker image
     - echo "Building model training Docker image..."
-    - docker build -f model/Dockerfile -t model-trainer:latest .
+    - docker build -f model/Dockerfile -t model-trainer:latest ./model
 
       # Run model training
     - echo "Running model training..."
