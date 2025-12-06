@@ -118,9 +118,7 @@ The tests achieve 100% coverage on the service code, except for `app.py`. The la
 
 The evaluation suite trains and benchmarks the models we ship. It now supports **evaluating the last 3 generated model versions** to track performance over time.
 
-- **Milestone 1 CF** – legacy collaborative filtering baseline. (no longer deployed)
-- **Milestone 2 CF** – hybrid collaborative filtering with demographic boosts.
-- **Milestone 2 Dual Model** – **(New)** A dual-model architecture specializing in:
+- **Dual Model** – A dual-model architecture specializing in:
     - **Cold Users**: Users with < 3 interactions. Uses a model trained with masked user IDs to rely on item/demographic features.
     - **Warm Users**: Users with >= 3 interactions. Uses a standard hybrid model.
     - **Router**: Automatically routes requests to the appropriate model based on user history length.
@@ -188,3 +186,31 @@ The service includes a Grafana dashboard for monitoring performance and metrics.
    - Request rates and response times
    - Error rates and system status
    - Model performance indicators
+
+## Cloud Integration
+
+*Note:* The cloud service was unstable at the time of `M3_done` submission, which is why you still see local `.data` and `.artifacts` directories as placeholders. All other functionalities still work as expected.
+
+### S3 Integration
+
+Our service integrates with AWS S3 for data storage and retrieval. The S3 bucket structure is as follows:
+
+- root
+- |-- data
+-   |-- clean_data.parquet
+- -- models
+-  |-- history
+-   |-- model_20251205_033842.pkl.gz
+-   |-- model_20251210_033842.json
+-   |-- [...]
+-  |-- latest
+-   |-- model_a.pkl.gz
+-   |-- model_a_metadata.json
+-   |-- model_b.pkl.gz
+-   |-- model_b_metadata.json
+
+Where `model_a` is always the second most recent model, and `model_b` is the most recent one.
+
+When a new model is trained, it is automatically uploaded to the S3 bucket under the `models/latest/` directory as `model_b.pkl.gz` and `model_b_metadata.json`. The previous `model_b` is renamed to `model_a`, and the previous `model_a` is archived in the `models/history/` directory with a timestamp.
+
+Service deployment always fetches the two latest models from S3 to ensure it uses the most up-to-date recommendations.
