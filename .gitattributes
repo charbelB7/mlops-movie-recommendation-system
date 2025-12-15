@@ -1,7 +1,7 @@
 *.csv filter=lfs diff=lfs merge=lfs -text
 milestone1/model/data/*.txt filter=lfs diff=lfs merge=lfs -text
+milestone2/model/data/**/*.txt filter=lfs diff=lfs merge=lfs -text
 model/data/**/*.txt filter=lfs diff=lfs merge=lfs -text
 *.parquet filter=lfs diff=lfs merge=lfs -text
 *.csv !text !filter !merge !diff
 *.parquet !text !filter !merge !diff
-milestone2/model/data/**/*.txt filter=lfs diff=lfs merge=lfs -text
