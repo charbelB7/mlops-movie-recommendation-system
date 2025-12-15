@@ -49,13 +49,18 @@ def generate_artifact_path(name: str, output_dir: Path | None = None) -> Path:
 def run_command(cmd: Sequence[str], description: str) -> None:
     print(f"\n{'=' * 68}\n{description}\n{'=' * 68}")
     print("Command:", " ".join(cmd))
+    print("Starting subprocess...")
     result = subprocess.run(cmd, capture_output=True, text=True)
+    print(f"Subprocess completed with return code: {result.returncode}")
     if result.stdout:
+        print("STDOUT:")
         print(result.stdout)
+    if result.stderr:
+        print("STDERR:")
+        print(result.stderr)
     if result.returncode != 0:
-        if result.stderr:
-            print(result.stderr)
         raise RuntimeError(f"Failed to {description}: exit code {result.returncode}")
+    print(f"Successfully completed: {description}")
 
 
 def ensure_dataset(path: Path) -> Path:
@@ -182,15 +187,24 @@ def train_milestone2_dual(
     lr: float = DEFAULT_ML_LR,
     negatives_per_positive: int = DEFAULT_ML_NEGATIVES,
 ) -> Tuple[Path, Path]:
+    print(f"train_milestone2_dual called with output_path={output_path}")
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"Output directory created: {output_path.parent}")
+
+    train_data = ensure_dataset(M2_TRAIN_DATA)
+    user_data = ensure_user_dataset(M2_USER_DATA)
+    print(f"Train data: {train_data}")
+    print(f"User data: {user_data}")
+    print(f"M2_DUAL_TRAIN_SCRIPT: {M2_DUAL_TRAIN_SCRIPT}")
+    print(f"M2_DUAL_TRAIN_SCRIPT exists: {M2_DUAL_TRAIN_SCRIPT.exists()}")
 
     cmd = [
         sys.executable,
         str(M2_DUAL_TRAIN_SCRIPT),
         "--train",
-        str(ensure_dataset(M2_TRAIN_DATA)),
+        str(train_data),
         "--all-users",
-        str(ensure_user_dataset(M2_USER_DATA)),
+        str(user_data),
         "--out",
         str(output_path),
         "--epochs",
@@ -202,7 +216,9 @@ def train_milestone2_dual(
         "--negatives-per-positive",
         str(max(0, negatives_per_positive)),
     ]
+    print(f"About to run command: {cmd}")
     run_command(cmd, "train Milestone 2 Dual-Model recommender")
+    print("run_command completed, now creating metadata...")
     
     metadata_path = create_metadata(
         artifact_path=output_path,
@@ -231,37 +247,72 @@ def train_all(
     out_dir = output_dir or DEFAULT_OUTPUT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    print("\n" + "=" * 68)
+    print("TRAINING CONFIGURATION")
+    print("=" * 68)
+    print(f"skip_m1: {skip_m1}")
+    print(f"skip_m2_cf: {skip_m2_cf}")
+    print(f"skip_m2_dual: {skip_m2_dual}")
+    print(f"Output directory: {out_dir}")
+    print("=" * 68)
+
     # Prepare data (Fetch -> Split)
     prepare_data()
 
     artifacts: Dict[str, Path] = {}
 
     if not skip_m1:
+        print("\nTraining Milestone 1 model...")
         m1_path = generate_artifact_path("milestone1_cf", out_dir)
         train_milestone1(output_path=m1_path)
         artifacts["milestone1_cf"] = m1_path
+    else:
+        print("\nSkipping Milestone 1 model (skip_m1=True)")
 
     if not skip_m2_cf:
+        print("\nTraining Milestone 2 CF model...")
         m2_cf_path = generate_artifact_path("milestone2_cf", out_dir)
         train_milestone2_cf(output_path=m2_cf_path)
         artifacts["milestone2_cf"] = m2_cf_path
+    else:
+        print("\nSkipping Milestone 2 CF model (skip_m2_cf=True)")
 
     if not skip_m2_dual:
- 
+        print("\n" + "=" * 68)
+        print("Training Milestone 2 Dual model...")
+        print("=" * 68)
         m2_dual_path = generate_artifact_path("milestone2_dual", out_dir)
+        print(f"Output path: {m2_dual_path}")
+        print(f"Parameters: epochs={ml_epochs}, batch_size={ml_batch_size}, lr={ml_lr}, negatives={ml_negatives}")
+        print("Calling train_milestone2_dual...")
         
-        train_milestone2_dual(
-            output_path=m2_dual_path,
-            epochs=ml_epochs,
-            batch_size=ml_batch_size,
-            lr=ml_lr,
-            negatives_per_positive=ml_negatives,
-        )
-        artifacts["milestone2_dual"] = m2_dual_path
+        try:
+            train_milestone2_dual(
+                output_path=m2_dual_path,
+                epochs=ml_epochs,
+                batch_size=ml_batch_size,
+                lr=ml_lr,
+                negatives_per_positive=ml_negatives,
+            )
+            print("train_milestone2_dual completed successfully")
+            artifacts["milestone2_dual"] = m2_dual_path
+        except Exception as e:
+            print(f"ERROR in train_milestone2_dual: {e}")
+            import traceback
+            traceback.print_exc()
+            raise
+    else:
+        print("\nSkipping Milestone 2 Dual model (skip_m2_dual=True)")
 
-    print("\nArtifacts ready:")
-    for name, path in artifacts.items():
-        print(f"  {name}: {path}")
+    print("\n" + "=" * 68)
+    print("TRAINING COMPLETE")
+    print("=" * 68)
+    print("Artifacts ready:")
+    if artifacts:
+        for name, path in artifacts.items():
+            print(f"  {name}: {path}")
+    else:
+        print("  No artifacts generated (all models were skipped)")
 
     return artifacts
 
@@ -320,6 +371,16 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
+    
+    print("\n" + "=" * 68)
+    print("COMMAND LINE ARGUMENTS")
+    print("=" * 68)
+    print(f"train_m1: {args.train_m1}")
+    print(f"train_m2_cf: {args.train_m2_cf}")
+    print(f"skip_m2_dual: {args.skip_m2_dual}")
+    print(f"output_dir: {args.output_dir}")
+    print("=" * 68)
+    
     train_all(
         output_dir=args.output_dir,
         skip_m1=not args.train_m1,
@@ -333,4 +394,18 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    print("=" * 68)
+    print("STARTING TRAIN_MODELS.PY")
+    print("=" * 68)
+    try:
+        main()
+        print("\n" + "=" * 68)
+        print("TRAIN_MODELS.PY COMPLETED SUCCESSFULLY")
+        print("=" * 68)
+    except Exception as e:
+        print("\n" + "=" * 68)
+        print(f"TRAIN_MODELS.PY FAILED WITH ERROR: {e}")
+        print("=" * 68)
+        import traceback
+        traceback.print_exc()
+        raise
